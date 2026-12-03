@@ -1,0 +1,645 @@
+// free signals: https://194-242-56-10.sslip.io/m/gh
+import { closedRegimeCandles } from "../utils/closedRegimeCandles";
+import { candleOpenTimeMs } from "../utils/candleTiming";
+import { signalLifetime, type SignalBatch, type BridgeEvidence } from "../scanner/portfolioSignals";
+import { alignOrderPrice } from "../utils/orderUtils";
+import { quantCorrelation } from "../quant/correlation";
+import { computeTradeflowFeatures } from "../quant/tradeflowFeatures";
+import { computeDynamicVolumeProfile } from "../quant/volumeProfile";
+import type { OptionsMacroContext } from "../services/optionsMacroService";
+import {
+	type Account,
+	type Exposure,
+	type HigherTimeframeExhaustion,
+	type Policy,
+	type Side,
+	PORTFOLIO_EXCLUDED_INDEX_SYMBOLS,
+	PORTFOLIO_HTF_CAUTION_SCORE_MULT,
+	allocate,
+	classifyHtfExhaustion,
+	digest,
+	portfolioPolicy,
+	summarize,
+} from "./policy";
+
+export type Holding = Exposure & {
+	uid: string;
+	fingerprint: string;
+	quantity: number;
+	entry: number;
+	mark: number;
+	stop: number | null;
+	protected: boolean;
+	externalObserveOnly?: boolean;
+	canExit: boolean;
+	profile: string;
+	openedAtMs?: number | null;
+	lastReduceAtMs?: number | null;
+	thesis?: { id: string; invalidAt: number; expires: number; reason: string };
+};
+export type Reservation = Exposure & {
+	limit?: number;
+	stop?: number;
+	expires?: number;
+	id: string;
+	remaining: number;
+	status: string;
+};
+export type Market = {
+	symbol: string;
+	hourly: unknown[];
+	observedAt: number;
+	bid: number;
+	ask: number;
+	buyCapacity: number;
+	sellCapacity: number;
+	tick: number;
+	step: number;
+	min: number;
+	max: number;
+	multiplier: number;
+	minNotional: number;
+	funding: number | null;
+	openInterest: number | null;
+};
+export type SnapshotInput = {
+	makerEnabled?: boolean;
+	signalBatch?: SignalBatch;
+	reviewSignals?: BridgeEvidence[];
+	recheck?: import("./review").WaitWindow;
+	extraSeries?: Map<string, unknown[]>;
+	environment: string;
+	epoch: string;
+	cycle: string;
+	asOf: number;
+	policy: Policy;
+	account: Account;
+	allowed: string[];
+	holdings: Holding[];
+	orders: Reservation[];
+	markets: Market[];
+	blocks: string[];
+	events: string[];
+	exitPermission?: { strategy: string; allowed: boolean };
+	optionsMacro?: OptionsMacroContext | null;
+};
+const hour = 3600000;
+const fourHours = 4 * hour;
+const HTF_MIN_HOURLY_BARS = 120;
+const HTF_MAX_HOURLY_BARS = 240;
+export const portfolioQuoteMaxAgeMs = 30000;
+
+/**
+ * Aggregate closed 1H candles (120..240 bars = 5..10 days) into UTC-aligned 4H candles
+ * to derive Wilder RSI14 and multi-day range percentile without extra exchange requests.
+ */
+export function computeHigherTimeframeExhaustion(
+	closedHourly: any[],
+): HigherTimeframeExhaustion | undefined {
+	if (!Array.isArray(closedHourly) || closedHourly.length < HTF_MIN_HOURLY_BARS) {
+		return undefined;
+	}
+	const windowBars = closedHourly.slice(-HTF_MAX_HOURLY_BARS);
+	const buckets = new Map<number, { count: number; close: number }>();
+	let lowWindow = Infinity;
+	let highWindow = -Infinity;
+	for (const bar of windowBars) {
+		const openMs = candleOpenTimeMs(bar);
+		const lo = Number(bar.l);
+		const hi = Number(bar.h);
+		const cl = Number(bar.c);
+		if (
+			openMs === undefined ||
+			!Number.isFinite(lo) ||
+			!Number.isFinite(hi) ||
+			!Number.isFinite(cl) ||
+			cl <= 0
+		) {
+			return undefined;
+		}
+		if (lo < lowWindow) lowWindow = lo;
+		if (hi > highWindow) highWindow = hi;
+		const bucket = Math.floor(openMs / fourHours);
+		const prev = buckets.get(bucket);
+		buckets.set(bucket, { count: (prev?.count ?? 0) + 1, close: cl });
+	}
+	const ordered = [...buckets.entries()].sort((a, b) => a[0] - b[0]);
+	if (ordered.length > 0 && ordered[0][1].count < 4) {
+		ordered.shift();
+	}
+	const closes = ordered.map(([, b]) => b.close);
+	if (closes.length < 20) return undefined;
+	const period = 14;
+	let avgGain = 0;
+	let avgLoss = 0;
+	for (let i = 1; i <= period; i++) {
+		const diff = closes[i] - closes[i - 1];
+		if (diff > 0) avgGain += diff;
+		else avgLoss -= diff;
+	}
+	avgGain /= period;
+	avgLoss /= period;
+	for (let i = period + 1; i < closes.length; i++) {
+		const diff = closes[i] - closes[i - 1];
+		avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+		avgLoss = (avgLoss * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+	}
+	const rsi4h =
+		avgLoss === 0
+			? 100
+			: Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
+	const last = Number(windowBars[windowBars.length - 1].c);
+	const rangePos10d =
+		highWindow > lowWindow
+			? Number(
+					Math.max(
+						0,
+						Math.min(1, (last - lowWindow) / (highWindow - lowWindow)),
+					).toFixed(4),
+				)
+			: 0.5;
+	return { rsi4h, rangePos10d, windowHours: windowBars.length };
+}
+
+function metrics(m: Market, now: number) {
+	if (
+		!Number.isSafeInteger(m.observedAt) ||
+		m.observedAt > now ||
+		now - m.observedAt > portfolioQuoteMaxAgeMs
+	)
+		throw Error("stale_quote");
+	if (
+		![
+			m.bid,
+			m.ask,
+			m.tick,
+			m.step,
+			m.min,
+			m.max,
+			m.multiplier,
+			m.minNotional,
+		].every((n) => Number.isFinite(n) && n > 0) ||
+		m.ask < m.bid
+	)
+		throw Error("invalid_quote");
+	const allClosed = closedRegimeCandles(m.hourly, hour, now, 73);
+	const bars = allClosed.slice(-73);
+	const htf = computeHigherTimeframeExhaustion(allClosed);
+	const last = Number(bars[72].c);
+	const change = (n: number) => last / Number(bars[72 - n].c) - 1;
+	const ranges = bars
+		.slice(1)
+		.map(
+			(b, i) =>
+				Math.max(Number(b.h), Number(bars[i].c)) -
+				Math.min(Number(b.l), Number(bars[i].c)),
+		);
+	const atr = ranges.slice(-14).reduce((s, v) => s + v, 0) / 14;
+	let ema20 = Number(bars[0].c);
+	const k20 = 2 / 21;
+	for (let i = 1; i < bars.length; i++) {
+		ema20 = Number(bars[i].c) * k20 + ema20 * (1 - k20);
+	}
+	const volatilityRank = ranges.filter((n) => n <= ranges[71]).length / 72;
+	const spreadBps = ((m.ask - m.bid) * 20000) / (m.ask + m.bid);
+	const vp = computeDynamicVolumeProfile(bars, {
+		intervalSec: 3600,
+		atr,
+		price: last,
+	});
+	const flow = computeTradeflowFeatures(bars, 3600, { atr });
+	const microstructure =
+		vp || flow.available
+			? {
+					...(vp
+						? {
+								vp: {
+									location: vp.location,
+									pocMigration: vp.pocMigration,
+									valueAreaShift: vp.valueAreaShift,
+									event: vp.event,
+									distancePocAtr: vp.distancePocAtr,
+									distanceVahAtr: vp.distanceVahAtr,
+									distanceValAtr: vp.distanceValAtr,
+								},
+							}
+						: {}),
+					...(flow.available
+						? {
+								flow: {
+									divergence: flow.divergence,
+									imbalance1h: flow.windows["1h"]?.imbalance ?? null,
+									imbalance4h: flow.windows["4h"]?.imbalance ?? null,
+									imbalance24h: flow.windows["24h"]?.imbalance ?? null,
+									bullishPivotDiv: flow.pivots?.bullishDivergence ?? false,
+									bearishPivotDiv: flow.pivots?.bearishDivergence ?? false,
+								},
+							}
+						: {}),
+				}
+			: undefined;
+	return {
+		symbol: m.symbol,
+		hourlyHash: digest(bars),
+		closedThrough: Math.floor(now / hour) * hour,
+		observedAt: m.observedAt,
+		return4h: change(4),
+		return24h: change(24),
+		volatilityRank,
+		atr,
+		ema20,
+		last,
+		spreadBps,
+		funding: m.funding,
+		openInterest: m.openInterest,
+		low: Math.min(...bars.slice(-6).map((b) => Number(b.l))),
+		high: Math.max(...bars.slice(-6).map((b) => Number(b.h))),
+		low12: Math.min(...bars.slice(-12).map((b) => Number(b.l))),
+		high12: Math.max(...bars.slice(-12).map((b) => Number(b.h))),
+		...(htf ? { htf } : {}),
+		...(microstructure ? { microstructure } : {}),
+	};
+}
+function freeze<T>(v: T): T {
+	if (v && typeof v === "object") {
+		for (const child of Object.values(v)) freeze(child);
+		Object.freeze(v);
+	}
+	return v;
+}
+export async function buildPortfolioSnapshot(
+	raw: SnapshotInput,
+	marketGate?: (
+		symbol: string,
+		side: Side,
+		margin: number,
+		leverage: number,
+	) => Promise<string | null>,
+) {
+	const {
+		environment,
+		epoch,
+		cycle,
+		asOf,
+		account,
+		holdings,
+		orders,
+		markets,
+		events,
+	} = structuredClone(raw);
+	const policy = portfolioPolicy.parse(raw.policy);
+	if (!environment || !epoch || !cycle || !Number.isSafeInteger(asOf))
+		throw Error("snapshot_identity");
+	const blocks = new Set(raw.blocks);
+	const unique = (ids: string[]) =>
+		ids.every(Boolean) && new Set(ids).size === ids.length;
+	if (
+		!unique(holdings.map((p) => p.uid)) ||
+		!unique(orders.map((o) => o.id)) ||
+		!unique(markets.map((m) => m.symbol))
+	)
+		throw Error("duplicate_identity");
+	const bySymbol = (a: { symbol: string }, b: { symbol: string }) =>
+		a.symbol.localeCompare(b.symbol);
+	holdings.sort((a, b) => a.uid.localeCompare(b.uid));
+	orders.sort((a, b) => a.id.localeCompare(b.id));
+	markets.sort(bySymbol);
+	if (
+		!Number.isSafeInteger(account.asOf) ||
+		account.asOf > asOf ||
+		asOf - account.asOf > 30000
+	)
+		blocks.add("stale_account");
+	if (account.blocked) blocks.add("account_blocked");
+	if (
+		account.held !== holdings.length ||
+		account.reserved !== orders.length ||
+		account.aiHeld !== holdings.filter((p) => p.owner === "ai" || p.owner === "scanner").length ||
+		account.aiReserved !== orders.filter((o) => o.owner === "ai").length
+	)
+		blocks.add("count_mismatch");
+	if (holdings.some((p) => !p.externalObserveOnly && (!p.protected || !p.stop || p.owner === "unknown")))
+		blocks.add("unverified_position");
+	if (orders.some((o) => o.owner === "unknown" || o.status === "uncertain"))
+		blocks.add("unverified_order");
+	const book = [...holdings, ...orders];
+	const totals = summarize(book);
+	const allowed = [...new Set(raw.allowed)].sort();
+	const excluded: { symbol: string; reason: string }[] = [];
+	const series = new Map(markets.map((m) => [m.symbol, m.hourly]));
+	for (const [symbol,bars] of raw.extraSeries ?? []) if (!series.has(symbol)) series.set(symbol,bars);
+	const facts = new Map<string, ReturnType<typeof metrics>>();
+	for (const m of markets) {
+		try {
+			facts.set(m.symbol, metrics(m, asOf));
+		} catch {
+			excluded.push({ symbol: m.symbol, reason: "market_unverified" });
+		}
+	}
+	for (const symbol of allowed)
+		if (!series.has(symbol))
+			excluded.push({ symbol, reason: "missing_market" });
+	const pool = [...facts.values()].filter((f) => allowed.includes(f.symbol));
+	const coverage = pool.length / Math.max(1, allowed.length);
+	const btc = facts.get("BTC"),
+		eth = facts.get("ETH");
+	if (!btc || !eth || coverage < 0.8) blocks.add("market_coverage");
+	const breadth = pool.length
+		? pool.filter((f) => f.return24h > 0).length / pool.length
+		: null;
+	const universe = [...facts.values()].map((f) => ({
+		...f,
+		relative24h: btc ? f.return24h - btc.return24h : null,
+	}));
+	// Keep the full universe for breadth, coverage and exposure. Only a fresh
+	// bridge candidate may authorize an event entry, never an unrelated symbol.
+	const signals = raw.signalBatch?.signals ?? raw.reviewSignals;
+	const entries = [];
+	for (const m of markets) {
+		const f = facts.get(m.symbol);
+		if (!f || !allowed.includes(m.symbol) || (raw.recheck && m.symbol !== raw.recheck.symbol)) continue;
+		const reject = (reason: string) =>
+			excluded.push({ symbol: m.symbol, reason });
+		const signal = signals?.find(e => e.symbol === m.symbol);
+		if (signals && !signal) continue;
+		if (signal?.readOnly && policy.mode === "execute") {
+			reject("signal_read_only");
+			continue;
+		}
+		if (!signal && PORTFOLIO_EXCLUDED_INDEX_SYMBOLS.has(m.symbol.toUpperCase())) {
+			reject("index_symbol");
+			continue;
+		}
+		if (book.some((p) => p.symbol === m.symbol)) {
+			reject("occupied");
+			continue;
+		}
+		if (f.spreadBps > policy.maxSpreadBps) {
+			reject("spread");
+			continue;
+		}
+		if ((!signal && f.return4h * f.return24h <= 0) || f.atr <= 0) {
+			reject("trend_conflict");
+			continue;
+		}
+		const side: Side = signal?.side ?? (f.return24h > 0 ? "long" : "short");
+		const long = side === "long";
+		const entry = long ? m.ask : m.bid;
+		const dirSign = long ? 1 : -1;
+		const extFromEma = (f.last - f.ema20) * dirSign;
+		const extAtr = extFromEma / Math.max(f.atr, 1e-9);
+		const extPct = extFromEma / Math.max(f.last, 1e-9);
+		// Anti-chase guard for periodic entries: block late vertical chases (>8% 24h, >4.5% 4h,
+		// or >2.5x ATR AND >2.5% stretched beyond 1H EMA20) while allowing normal trend pullbacks.
+		if (
+			!signal &&
+			!raw.recheck &&
+			(dirSign * f.return24h > 0.08 ||
+				dirSign * f.return4h > 0.045 ||
+				(extAtr > 2.5 && extPct > 0.025))
+		) {
+			reject("overextended");
+			continue;
+		}
+		const htfTier = !signal ? classifyHtfExhaustion(side, f.htf) : "ok";
+		if (htfTier === "blocked") {
+			reject("htf_exhausted");
+			continue;
+		}
+		const gtxOnly = htfTier === "caution_gtx_only";
+		const w = raw.recheck;
+		if (w && (side !== w.side || asOf >= w.until || !(entry >= w.low && entry <= w.high))) {
+			reject("wait_scope");
+			continue;
+		}
+		const structuralRaw = long ? f.low12 : f.high12;
+		// Enforce a structural stop floor of max(1.8x ATR, min(3.5x ATR, 1.5%)) so crypto entries
+		// never mount paper-thin 0.5%-1.1% stops that get wicked out by routine 1H noise,
+		// while still scaling cleanly on low-volatility regimes.
+		const minStopDist = Math.max(1.8 * f.atr, Math.min(3.5 * f.atr, entry * 0.015));
+		const flooredRaw = long
+			? Math.min(structuralRaw, entry - minStopDist)
+			: Math.max(structuralRaw, entry + minStopDist);
+		const stop = alignOrderPrice(
+			flooredRaw,
+			m.tick,
+			long ? "up" : "down",
+		);
+		const distance = (entry - stop) * (long ? 1 : -1);
+		if (!(distance > 0 && distance <= 4.5 * f.atr)) {
+			reject("structure");
+			continue;
+		}
+		const q = {
+			symbol: m.symbol,
+			side,
+			entry,
+			stop,
+			capacity: long ? m.buyCapacity : m.sellCapacity,
+			step: m.step,
+			min: m.min,
+			max: m.max,
+			multiplier: m.multiplier,
+			minNotional: m.minNotional,
+			spreadBps: f.spreadBps,
+		};
+		const correlation = await quantCorrelation(
+			q,
+			book,
+			async (symbol) => series.get(symbol) ?? [],
+			asOf,
+		);
+		const budget = allocate(
+			policy,
+			account,
+			book,
+			q,
+			correlation.usedRisk,
+			"normal",
+		);
+		const rawRel = dirSign * (f.return24h - (btc?.return24h ?? 0));
+		const atrPct = f.atr / Math.max(f.last, 1e-9);
+		const volNormRel = rawRel / Math.max(atrPct, 0.005);
+		const extPenalty = 1 / (1 + Math.max(0, extAtr - 0.5) * 0.5);
+		const htfScoreMult = gtxOnly ? PORTFOLIO_HTF_CAUTION_SCORE_MULT : 1;
+		const score = signal
+			? signal.score / 100
+			: volNormRel > 0
+				? volNormRel * extPenalty * htfScoreMult
+				: volNormRel;
+		const id = digest([cycle, m.symbol, side, f.hourlyHash, entry, stop]).slice(
+			0,
+			24,
+		);
+		// Allow up to 0.75% (capped at 25% of stop distance) so normal 6-16s LLM latency
+		// does not falsely abort valid IOC entries on active altcoins while still preventing chase,
+		// and offers a realistic pullback makerPrice (~half band) for passive GTX resting orders.
+		const band = Math.min(distance * 0.25, entry * 0.0075);
+		// Only offer a maker quote within the original approved price band.
+		const passive = alignOrderPrice(long ? Math.min(m.bid, entry - band / 2) : Math.max(m.ask, entry + band / 2),
+			m.tick, long ? "down" : "up");
+		const gtx = !raw.recheck && policy.resting && raw.makerEnabled !== false && !raw.reviewSignals && passive >= entry - band && passive <= entry + band &&
+			(long ? passive < entry && passive > stop : passive > entry && passive < stop);
+		if (gtxOnly && !gtx) {
+			reject("htf_exhausted");
+			continue;
+		}
+		entries.push({
+			...(gtx ? { makerPrice: passive } : {}),
+			...(gtxOnly ? { gtxOnly: true as const } : {}),
+			id,
+			quote: q,
+			...(signal ? {signalId: signal.signalId} : {}),
+			score,
+			range: [Math.max(entry - band, w?.low ?? 0), Math.min(entry + band, w?.high ?? Infinity)],
+			profile: "medium_term" as const,
+			ruleId: "wait-" + id,
+			groupUsed: correlation.usedRisk,
+			correlationMissing: correlation.pairs.some(p => p.directional === null),
+			members: correlation.members,
+			budget,
+		});
+	}
+	entries.sort(
+		(a, b) =>
+			b.score - a.score ||
+			a.quote.spreadBps - b.quote.spreadBps ||
+			bySymbol(a.quote, b.quote),
+	);
+	// Check the next ranked names too, so a rejected leader cannot consume a shortlist slot.
+	// Bound I/O to six per side and six concurrent reads, preserving deterministic ranking.
+	if (marketGate && policy.mode === "execute" && !blocks.size) {
+		const eligible = entries.filter((c) => c.budget.ok);
+		const pool = (["long", "short"] as const).flatMap((side) =>
+			eligible.filter((c) => c.quote.side === side).slice(0, 6),
+		);
+		const reasons = new Map<string, string | null>();
+		for (let start = 0; start < pool.length; start += 6) {
+			await Promise.all(
+				pool.slice(start, start + 6).map(async ({ quote, budget }) => {
+					if (!budget.ok) return;
+					try {
+						reasons.set(
+							quote.symbol,
+							await marketGate(
+								quote.symbol,
+								quote.side,
+								budget.margin,
+								budget.leverage,
+							),
+						);
+					} catch {
+						reasons.set(quote.symbol, "check_failed");
+					}
+				}),
+			);
+		}
+		for (let i = entries.length - 1; i >= 0; --i) {
+			const { quote, budget } = entries[i];
+			const reason = !budget.ok
+				? budget.reason === "group" && entries[i].correlationMissing ? "group_data_missing" : budget.reason
+				: reasons.has(quote.symbol)
+					? reasons.get(quote.symbol)
+					: "shortlist";
+			if (reason) {
+				excluded.push({ symbol: quote.symbol, reason });
+				entries.splice(i, 1);
+			}
+		}
+	}
+	const candidates: typeof entries = [];
+	for (const side of ["long", "short"]) {
+		const ranked = entries.filter((c) => c.quote.side === side);
+		const chosen: typeof entries = [];
+		for (const c of ranked) {
+			if (chosen.length === 3) break;
+			const corr = await quantCorrelation(
+				c.quote,
+				chosen.map((p) => ({ ...p.quote, notional: 0, risk: 0 })),
+				async (s) => series.get(s) ?? [],
+				asOf,
+			);
+			if (corr.members.length === 1) chosen.push(c);
+		}
+		for (const c of ranked)
+			if (!chosen.includes(c)) {
+				if (chosen.length < 3) chosen.push(c);
+				else excluded.push({ symbol: c.quote.symbol, reason: "shortlist" });
+			}
+		candidates.push(...chosen);
+	}
+	const reviews = holdings.map((p) => {
+		const f = facts.get(p.symbol);
+		const sign = p.side === "long" ? 1 : -1;
+		const broken =
+			!!f && !!p.thesis && sign * (f.last - p.thesis.invalidAt) <= 0;
+		const heldMs =
+			typeof p.openedAtMs === "number" && Number.isFinite(p.openedAtMs)
+				? Math.max(0, asOf - p.openedAtMs)
+				: Infinity;
+		const sinceLastReduceMs =
+			typeof p.lastReduceAtMs === "number" && Number.isFinite(p.lastReduceAtMs)
+				? Math.max(0, asOf - p.lastReduceAtMs)
+				: Infinity;
+		const thesisExpired = !!p.thesis && p.thesis.expires <= asOf;
+		const atrPct = f ? f.atr / Math.max(f.last, 1e-9) : 0;
+		// Require a material adverse 4H move (>= max(0.5%, 0.5x 1H ATR%)) after >= 4h holding
+		// (or thesis expiry), plus a 4h reduce cooldown and non-dust slice guard (>= $6 slice & >= $10 remaining).
+		const adverse4h = !!f && sign * f.return4h < -Math.max(0.005, 0.5 * atrPct);
+		const rawWeakening = !!f && (thesisExpired || (heldMs >= 4 * hour && adverse4h));
+		const reduceEligible =
+			sinceLastReduceMs >= 4 * hour &&
+			p.notional * 0.25 >= 6 &&
+			p.notional * 0.75 >= 10;
+		const weakening = rawWeakening && reduceEligible;
+		return {
+			...p,
+			manageable: p.owner === "ai" && p.canExit && p.protected,
+			evidenceId: "position-" + p.uid,
+			exitEvidence: broken
+				? "invalidated"
+				: weakening
+					? "weakening"
+					: f
+						? "intact"
+						: "unknown",
+		};
+	});
+	const base = {
+		version: 1 as const,
+		...(raw.recheck ? {recheck: structuredClone(raw.recheck)} : {}),
+		...(raw.reviewSignals ? {reviewSignals: structuredClone(raw.reviewSignals)} : {}),
+		...(raw.signalBatch ? {signalBatch: structuredClone(raw.signalBatch)} : {}),
+		exitPermission: raw.exitPermission ? { ...raw.exitPermission } : null,
+		environment,
+		epoch,
+		cycle,
+		asOf,
+		expiresAt: Math.min(asOf + policy.ttlSeconds * 1000,
+			raw.signalBatch ? raw.signalBatch.closedAt + signalLifetime : Infinity, raw.recheck?.until ?? Infinity),
+		policy,
+		policyHash: digest(policy),
+		account,
+		totals,
+		holdings: reviews,
+		orders,
+		allowed,
+		coverage,
+		breadth,
+		universe,
+		candidates,
+		excluded,
+		events,
+		...(raw.optionsMacro &&
+		Number.isSafeInteger(raw.optionsMacro.observedAtMs) &&
+		raw.optionsMacro.observedAtMs <= asOf &&
+		asOf - raw.optionsMacro.observedAtMs <= 300_000
+			? { optionsMacro: structuredClone(raw.optionsMacro) }
+			: {}),
+		blocks: [...blocks].sort(),
+	};
+	return freeze({ ...base, snapshotId: digest(base) });
+}
+export type PortfolioSnapshot = Awaited<
+	ReturnType<typeof buildPortfolioSnapshot>
+>;

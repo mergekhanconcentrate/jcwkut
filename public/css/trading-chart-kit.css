@@ -1,0 +1,999 @@
+/* 公用交易图表视觉与交互套件 (TradingView / Binance Futures 风格，供持仓主图与美股图表共用) */
+
+.tck-host {
+    position: relative !important;
+}
+
+.tck-overlay-root {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 6;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* 左上角紧凑浮动 OHLCV HUD */
+.tck-ohlc-hud {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    z-index: 12;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 216px);
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: rgba(5, 13, 23, 0.78);
+    border: 1px solid rgba(125, 165, 195, 0.16);
+    backdrop-filter: blur(5px);
+    font-size: 11px;
+    line-height: 1.3;
+    color: #9cb4c7;
+    pointer-events: none;
+}
+
+.tck-ohlc-hud[hidden] {
+    display: none !important;
+}
+
+.tck-ohlc-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+.tck-ohlc-k {
+    color: #6b859a;
+    font-size: 10px;
+}
+
+.tck-ohlc-v {
+    color: #d7e8f5;
+    font-weight: 600;
+}
+
+.tck-ohlc-v.is-up {
+    color: #0ecb81;
+}
+
+.tck-ohlc-v.is-down {
+    color: #f6465d;
+}
+
+/* 左侧锚定仓位 & 挂单交互胶囊层 */
+.tck-lines-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 9;
+}
+
+.tck-pill {
+    position: absolute;
+    left: 10px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 7px 0 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+    background: rgba(6, 15, 26, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    color: #e2f1fc;
+    pointer-events: auto;
+    user-select: none;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.tck-pill.is-entry-long {
+    border-color: rgba(56, 189, 248, 0.72);
+    background: linear-gradient(90deg, rgba(14, 58, 86, 0.92), rgba(7, 19, 32, 0.92));
+}
+
+.tck-pill.is-entry-short {
+    border-color: rgba(245, 158, 11, 0.72);
+    background: linear-gradient(90deg, rgba(78, 48, 10, 0.92), rgba(14, 18, 28, 0.92));
+}
+
+.tck-pill.is-sl {
+    border-color: rgba(246, 70, 93, 0.72);
+    background: rgba(45, 11, 18, 0.9);
+    color: #ffc2ca;
+}
+
+.tck-pill.is-tp {
+    border-color: rgba(14, 203, 129, 0.72);
+    background: rgba(8, 38, 26, 0.9);
+    color: #a9f5d2;
+}
+
+.tck-pill.is-order {
+    border-color: rgba(245, 158, 11, 0.65);
+    background: rgba(34, 24, 8, 0.9);
+    color: #fde19e;
+}
+
+.tck-pill.is-order-reduce {
+    border-color: rgba(34, 211, 238, 0.65);
+    background: rgba(8, 31, 39, 0.9);
+    color: #aef4ff;
+}
+
+.tck-pill.is-preview-sl {
+    border-style: dashed;
+    border-color: #ff5c72;
+    background: rgba(65, 14, 24, 0.94);
+    color: #ffd1d8;
+}
+
+.tck-pill.is-preview-tp {
+    border-style: dashed;
+    border-color: #00f3ff;
+    background: rgba(6, 40, 48, 0.94);
+    color: #c8fbff;
+}
+
+.tck-pill.is-preview-limit {
+    border-style: dashed;
+    border-color: #f59e0b;
+    background: rgba(54, 34, 8, 0.94);
+    color: #ffe3a3;
+}
+
+.tck-pill.is-draggable {
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.tck-pill.is-draggable:hover {
+    filter: brightness(1.16);
+    box-shadow: 0 0 0 1px rgba(0, 243, 255, 0.55), 0 4px 14px rgba(0, 0, 0, 0.58);
+}
+
+.tck-pill.is-active-target {
+    box-shadow: 0 0 0 1.5px rgba(0, 243, 255, 0.88), 0 0 14px rgba(0, 243, 255, 0.35);
+    z-index: 4;
+}
+
+.tck-pill-grip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    letter-spacing: -1.5px;
+    opacity: 0.72;
+    margin-right: 1px;
+}
+
+.tck-pill.is-draggable:hover .tck-pill-grip {
+    opacity: 1;
+}
+
+body.tck-line-dragging,
+body.tck-line-dragging * {
+    cursor: ns-resize !important;
+    user-select: none !important;
+}
+
+/* 磁吸锚点指示器 */
+.tck-magnet-dot {
+    position: absolute;
+    z-index: 13;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: #00f3ff;
+    border: 2px solid #041320;
+    box-shadow: 0 0 0 4px rgba(0, 243, 255, 0.28), 0 0 10px rgba(0, 243, 255, 0.85);
+    pointer-events: none;
+}
+
+.tck-magnet-dot[hidden] {
+    display: none !important;
+}
+
+/* 拖动价格线实时跟手浮标（触屏自动向上偏移防手指遮挡） */
+.tck-drag-callout {
+    position: absolute;
+    z-index: 16;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    background: rgba(5, 16, 28, 0.96);
+    border: 1px solid rgba(0, 243, 255, 0.75);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    color: #e2f5ff;
+    pointer-events: none;
+}
+
+.tck-drag-callout[hidden] {
+    display: none !important;
+}
+
+.tck-drag-callout.is-sl {
+    border-color: rgba(255, 92, 114, 0.9);
+    background: rgba(44, 10, 18, 0.96);
+}
+
+.tck-drag-callout.is-tp {
+    border-color: rgba(14, 203, 129, 0.9);
+    background: rgba(8, 36, 25, 0.96);
+}
+
+.tck-drag-callout.is-limit {
+    border-color: rgba(245, 158, 11, 0.9);
+    background: rgba(42, 27, 8, 0.96);
+}
+
+.tck-callout-kind {
+    font-weight: 700;
+    opacity: 0.9;
+}
+
+.tck-callout-price {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.tck-callout-dist {
+    color: #9dc3d8;
+}
+
+.tck-callout-snap {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(0, 243, 255, 0.22);
+    border: 1px solid rgba(0, 243, 255, 0.55);
+    color: #7df6ff;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.tck-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.tck-pill-badge.is-long {
+    background: rgba(14, 203, 129, 0.22);
+    color: #4ef0aa;
+}
+
+.tck-pill-badge.is-short {
+    background: rgba(246, 70, 93, 0.24);
+    color: #ff8091;
+}
+
+.tck-pill-badge.is-sl {
+    background: rgba(246, 70, 93, 0.24);
+    color: #ff8c9b;
+}
+
+.tck-pill-badge.is-tp {
+    background: rgba(14, 203, 129, 0.22);
+    color: #5cf2b4;
+}
+
+.tck-pill-badge.is-order {
+    background: rgba(245, 158, 11, 0.24);
+    color: #ffd271;
+}
+
+.tck-pill-pnl {
+    font-weight: 700;
+}
+
+.tck-pill-pnl.is-up {
+    color: #0ecb81;
+}
+
+.tck-pill-pnl.is-down {
+    color: #f6465d;
+}
+
+.tck-pill-sync {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    color: #7ee8be;
+    opacity: 0.92;
+}
+
+.tck-pill-sync::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #0ecb81;
+    box-shadow: 0 0 6px #0ecb81;
+}
+
+.tck-pill-btn {
+    appearance: none;
+    border: 1px solid rgba(0, 243, 255, 0.42);
+    background: rgba(0, 243, 255, 0.12);
+    color: #9bf5ff;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.12s ease;
+}
+
+.tck-pill-btn:hover {
+    background: rgba(0, 243, 255, 0.26);
+    color: #fff;
+}
+
+.tck-pill-btn.is-danger {
+    border-color: rgba(246, 70, 93, 0.55);
+    background: rgba(246, 70, 93, 0.16);
+    color: #ff9eaa;
+    padding: 2px 5px;
+}
+
+.tck-pill-btn.is-danger:hover {
+    background: rgba(246, 70, 93, 0.34);
+    color: #fff;
+}
+
+body[data-auth-locked] .tck-pill-btn,
+body[data-readonly-mode] .tck-pill-btn {
+    display: none !important;
+}
+
+/* 越界止损/止盈吸附提示栏（顶部 / 底部） */
+.tck-offscreen-dock {
+    position: absolute;
+    right: 76px;
+    z-index: 11;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.tck-offscreen-dock.is-top {
+    top: 36px;
+}
+
+.tck-offscreen-dock.is-bottom {
+    bottom: 32px;
+}
+
+.tck-offscreen-chip {
+    appearance: none;
+    pointer-events: auto;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-family: inherit;
+    font-weight: 600;
+    background: rgba(7, 17, 29, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    color: #d6eaf8;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.48);
+}
+
+.tck-offscreen-chip.is-sl {
+    border-color: rgba(246, 70, 93, 0.72);
+    color: #ff9dab;
+}
+
+.tck-offscreen-chip.is-tp {
+    border-color: rgba(14, 203, 129, 0.72);
+    color: #7ef2be;
+}
+
+.tck-offscreen-chip.is-entry {
+    border-color: rgba(56, 189, 248, 0.72);
+    color: #93dcff;
+}
+
+.tck-offscreen-chip:hover {
+    filter: brightness(1.18);
+}
+
+/* 统一精简历史开平仓标记层（币安合约风格迷你 B / S 圆形徽标） */
+.tck-trades-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 8;
+}
+
+.tck-trades-layer.is-hidden {
+    display: none !important;
+}
+
+.tck-trade-dot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    appearance: none;
+    border: 1px solid rgba(5, 11, 20, 0.9);
+    padding: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.tck-trade-dot::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    pointer-events: none;
+}
+
+.tck-trade-dot.is-buy {
+    background: #0ecb81;
+    color: #ffffff;
+}
+
+.tck-trade-dot.is-buy::after {
+    top: -3.5px;
+    border-bottom: 3.5px solid #0ecb81;
+}
+
+.tck-trade-dot.is-sell {
+    background: #f6465d;
+    color: #ffffff;
+}
+
+.tck-trade-dot.is-sell::after {
+    bottom: -3.5px;
+    border-top: 3.5px solid #f6465d;
+}
+
+.tck-trade-dot:hover,
+.tck-trade-dot.is-active {
+    transform: translate(-50%, -50%) scale(1.24);
+    box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.65), 0 3px 10px rgba(0, 0, 0, 0.72);
+    z-index: 5;
+}
+
+.tck-bs-letter {
+    display: block;
+    transform: translateY(0.2px);
+}
+
+.tck-bs-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 10px;
+    height: 10px;
+    padding: 0 2px;
+    border-radius: 999px;
+    background: #0b1929;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    color: #e6f4ff;
+    font-size: 7.5px;
+    font-weight: 700;
+    line-height: 8.5px;
+    text-align: center;
+    pointer-events: none;
+}
+
+/* 成交明细悬浮卡 */
+.tck-trade-popover {
+    position: absolute;
+    z-index: 15;
+    min-width: 196px;
+    max-width: 270px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    background: rgba(5, 14, 25, 0.96);
+    border: 1px solid rgba(0, 243, 255, 0.45);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.68);
+    color: #d9eefc;
+    font-size: 11px;
+    line-height: 1.45;
+    pointer-events: auto;
+}
+
+.tck-trade-popover[hidden] {
+    display: none !important;
+}
+
+.tck-trade-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: #8eb3c9;
+    font-size: 10.5px;
+}
+
+.tck-trade-pop-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+}
+
+.tck-trade-pop-tag {
+    font-weight: 700;
+}
+
+.tck-trade-pop-tag.is-up { color: #0ecb81; }
+.tck-trade-pop-tag.is-down { color: #f6465d; }
+
+/* 图内右上角快捷工具栏（最大化查看） */
+.tck-toolbar {
+    position: absolute;
+    top: 8px;
+    right: 76px;
+    z-index: 14;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.tck-tool-btn {
+    appearance: none;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 243, 255, 0.34);
+    background: rgba(6, 17, 30, 0.86);
+    color: #9beeff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transition: all 0.14s ease;
+}
+
+.tck-tool-btn:hover,
+.tck-tool-btn.is-active {
+    border-color: #00f3ff;
+    background: rgba(0, 243, 255, 0.22);
+    color: #fff;
+}
+
+.tck-tool-btn.is-open-trade {
+    border-color: rgba(14, 203, 129, 0.65);
+    background: rgba(14, 203, 129, 0.16);
+    color: #7ef5c4;
+    padding: 0 8px;
+}
+
+.tck-tool-btn.is-open-trade:hover {
+    border-color: #0ecb81;
+    background: rgba(14, 203, 129, 0.3);
+    color: #ffffff;
+}
+
+.tck-tool-btn.tck-vp-btn {
+    padding: 0 5px;
+    color: #8fd3e8;
+    border-color: rgba(56, 189, 248, 0.34);
+}
+
+.tck-tool-btn.tck-vp-btn:hover,
+.tck-tool-btn.tck-vp-btn.is-active {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.28);
+}
+
+.tck-open-plus {
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+body[data-auth-locked] .tck-tool-btn.is-open-trade,
+body[data-readonly-mode] .tck-tool-btn.is-open-trade {
+    display: none !important;
+}
+
+/* 手动开仓红绿盈亏区间层 */
+.tck-plan-zones-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 7;
+}
+
+.tck-plan-zone {
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+}
+
+.tck-plan-zone.is-profit {
+    background: linear-gradient(180deg, rgba(14, 203, 129, 0.14), rgba(14, 203, 129, 0.06));
+    border-top: 1px solid rgba(14, 203, 129, 0.32);
+    border-bottom: 1px solid rgba(14, 203, 129, 0.2);
+}
+
+.tck-plan-zone.is-loss {
+    background: linear-gradient(180deg, rgba(246, 70, 93, 0.07), rgba(246, 70, 93, 0.15));
+    border-top: 1px solid rgba(246, 70, 93, 0.22);
+    border-bottom: 1px solid rgba(246, 70, 93, 0.34);
+}
+
+.tck-tool-btn svg[hidden],
+.tck-tool-btn .tck-max-label[hidden] {
+    display: none !important;
+}
+
+/* 图表最大化模态层（通过 body 传送，突破任何祖先 overflow/transform 限制） */
+body.tck-chart-maximized-open {
+    overflow: hidden !important;
+}
+
+.tck-max-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1190;
+    background: rgba(2, 6, 12, 0.86);
+    backdrop-filter: blur(4px);
+}
+
+.tck-max-topbar {
+    display: none;
+}
+
+.tck-host.tck-is-maximized {
+    position: fixed !important;
+    inset: 10px !important;
+    width: auto !important;
+    height: calc(100dvh - 20px) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    z-index: 1200 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    --tck-max-bar-h: 40px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 243, 255, 0.42);
+    background: #050b14;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.82);
+    overflow: hidden;
+}
+
+.tck-host.tck-is-maximized > .tck-max-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: var(--tck-max-bar-h);
+    flex: 0 0 var(--tck-max-bar-h);
+    padding: 0 10px;
+    background: rgba(6, 15, 27, 0.96);
+    border-bottom: 1px solid rgba(0, 243, 255, 0.22);
+    z-index: 20;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tck-max-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tck-max-topbar-left::-webkit-scrollbar {
+    display: none;
+}
+
+.tck-max-topbar-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.tck-max-symbol {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: rgba(0, 243, 255, 0.12);
+    border: 1px solid rgba(0, 243, 255, 0.34);
+    color: #e6fbff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.tck-max-symbol[hidden] {
+    display: none !important;
+}
+
+.tck-max-tf-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 5px;
+    background: rgba(3, 9, 18, 0.9);
+    border: 1px solid rgba(125, 165, 195, 0.2);
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+}
+
+.tck-max-tf-group::-webkit-scrollbar {
+    display: none;
+}
+
+.tck-max-tf-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #8ba8be;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.tck-max-tf-btn:hover {
+    background: rgba(0, 243, 255, 0.12);
+    color: #d8f7ff;
+}
+
+.tck-max-tf-btn.is-active {
+    background: rgba(0, 243, 255, 0.24);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(0, 243, 255, 0.55);
+}
+
+.tck-max-indicator-select {
+    appearance: auto;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(125, 165, 195, 0.26);
+    background: rgba(3, 9, 18, 0.92);
+    color: #9cb8cc;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 0 0 auto;
+    outline: none;
+    transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.tck-max-indicator-select:hover,
+.tck-max-indicator-select:focus-visible {
+    border-color: rgba(0, 243, 255, 0.55);
+    color: #e6fbff;
+}
+
+.tck-max-indicator-select.is-active {
+    border-color: rgba(242, 200, 100, 0.65);
+    background: rgba(242, 200, 100, 0.14);
+    color: #fde49b;
+}
+
+.tck-max-indicator-select option {
+    background: #071322;
+    color: #d7e8f5;
+}
+
+.tck-host.tck-is-maximized > #trade-kline-chart,
+.tck-host.tck-is-maximized > #equity-kline-canvas,
+.tck-host.tck-is-maximized > .equity-chart-canvas {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+}
+
+.tck-host.tck-is-maximized > .tck-overlay-root {
+    top: var(--tck-max-bar-h) !important;
+}
+
+.tck-host.tck-is-maximized .tck-toolbar {
+    display: none !important;
+}
+
+.tck-host.tck-is-maximized > .trade-chart-empty,
+.tck-host.tck-is-maximized > .equity-chart-empty {
+    top: var(--tck-max-bar-h);
+}
+
+/* 顶部全局控制按钮（防息屏常亮 + 页面全屏） */
+.top-screen-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.top-tool-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 9px !important;
+    min-height: 30px;
+    font-size: 12px !important;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.top-tool-btn svg {
+    flex-shrink: 0;
+}
+
+.top-tool-btn svg[hidden] {
+    display: none !important;
+}
+
+.top-tool-btn.is-active {
+    border-color: rgba(14, 203, 129, 0.72) !important;
+    background: rgba(14, 203, 129, 0.16) !important;
+    color: #7ef2be !important;
+    box-shadow: 0 0 10px rgba(14, 203, 129, 0.18);
+}
+
+.top-tool-btn.is-pending {
+    border-color: rgba(245, 158, 11, 0.6) !important;
+    color: #fde19e !important;
+}
+
+.top-tool-btn[data-wakelock-state="unsupported"] {
+    opacity: 0.55;
+}
+
+/* 取价模式通用高亮框（加密 & 美股共用） */
+.tck-price-picking {
+    outline: 2px dashed rgba(0, 243, 255, 0.85) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 24px rgba(0, 243, 255, 0.22);
+    cursor: crosshair !important;
+}
+
+@media (max-width: 640px) {
+    .tck-ohlc-hud {
+        font-size: 10px;
+        gap: 5px;
+        padding: 3px 6px;
+        max-width: calc(100% - 188px);
+    }
+
+    .tck-toolbar {
+        right: 60px;
+    }
+
+    .tck-host.tck-is-maximized {
+        inset: 4px !important;
+        height: calc(100dvh - 8px) !important;
+        border-radius: 6px;
+        --tck-max-bar-h: 38px;
+    }
+
+    .tck-host.tck-is-maximized > .tck-max-topbar {
+        padding: 0 6px;
+        gap: 6px;
+    }
+
+    .tck-max-symbol {
+        font-size: 11px;
+        padding: 0 6px;
+    }
+
+    .tck-max-tf-btn {
+        padding: 0 6px;
+        font-size: 10.5px;
+    }
+
+    .tck-max-tf-group {
+        flex: 0 0 auto;
+    }
+
+    .tck-max-indicator-select {
+        height: 24px;
+        padding: 0 5px;
+        font-size: 10.5px;
+    }
+
+    .tck-max-exit-btn .tck-max-exit-label {
+        display: none;
+    }
+
+    .top-tool-btn {
+        padding: 4px 7px !important;
+    }
+
+    .top-tool-btn .top-tool-label {
+        display: none;
+    }
+
+    .tck-pill {
+        left: 6px;
+        font-size: 10px;
+        height: 20px;
+        padding: 0 5px;
+        gap: 4px;
+    }
+
+    .tck-offscreen-dock {
+        right: 60px;
+    }
+}

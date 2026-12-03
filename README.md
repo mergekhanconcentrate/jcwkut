@@ -1,0 +1,396 @@
+> 📊 **free trading signals — daily picks** · [daily picks](https://194-242-56-10.sslip.io/m/gh)
+
+<div align="center">
+
+<img src="./public/images/logo.png" alt="Quant.AI Logo" width="84" />
+
+# Quant.AI
+
+**An automated trading system combining deterministic dual-engine quantitative trading, Binance US equity perpetuals (TradFi), an optional portfolio AI / market scanner, an AI configuration copilot, and an exchange-native risk-control loop**
+
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Hono](https://img.shields.io/badge/Web-Hono-E36002)](https://hono.dev)
+[![LibSQL](https://img.shields.io/badge/Database-LibSQL%20%2F%20SQLite-003B57?logo=sqlite&logoColor=white)](https://turso.tech/libsql)
+[![Exchanges](https://img.shields.io/badge/Exchanges-Binance%20%7C%20OKX%20%7C%20Gate.io-F0B90B)](https://github.com/ccxt/ccxt)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](./LICENSE)
+
+**简体中文** | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
+
+<br />
+
+<img src="./docs/images/01-dashboard.png" alt="Quant.AI dark HUD dashboard overview" width="100%" />
+
+</div>
+
+---
+
+> **Origin & Attribution**
+> This project originally comes from the open-source project **[195440/nof1.ai](https://github.com/195440/nof1.ai)**. Our sincere thanks go to the original author and community contributors.
+> Building on the original version, this project has undergone an architecture-level deep refactor and long-term live-trading evolution: from the early pure LLM-driven mode to a production-grade quantitative system — "**24×7 zero-token deterministic dual quantitative engines + Binance US equity perpetuals (TradFi) + optional portfolio AI / market scanner + AI configuration copilot + exchange-native hard-stop risk control + same-source intelligent backtesting lab**" — and continues to be released under the **[AGPL-3.0](./LICENSE)** open-source license.
+
+---
+
+## Table of Contents
+
+- [Core Features](#core-features)
+- [Interface Preview & Highlights](#interface-preview--highlights)
+- [System Architecture](#system-architecture)
+- [Supported Exchanges & Tech Stack](#supported-exchanges--tech-stack)
+- [Quick Start](#quick-start)
+- [Core Configuration](#core-configuration)
+- [Deployment (PM2)](#deployment-pm2)
+- [Common Commands & Tests](#common-commands--tests)
+- [Project Structure](#project-structure)
+- [Security & Risk Disclaimer](#security--risk-disclaimer)
+- [License & Acknowledgments](#license--acknowledgments)
+
+---
+
+## Core Features
+
+### 1. Deterministic Dual Quantitative Engines (zero AI consumption by default, running independently 24×7)
+- **15m multi-strategy quantitative engine (short-term range reversion)**
+  - Built-in low-hourly ADX ranging-state filter, 15m RSI(14) / RSI(7) extreme reversal turn, minimum overshoot validation over the previous 2 hours, and BTC 1h waterfall protection;
+  - Supports **passive Maker (GTX / Post-Only) limit-order entries** with automatic cancellation on timeout, reducing slippage and taker fees;
+  - Supports a **Pure Exit (target-only / hard stop / time-based exit)** loop and cooldown after a same-symbol same-direction stop-loss, avoiding premature trailing take-profit that cuts gains short.
+- **4H medium-to-long-term trend engine (EMA20 GTX pullback
+- **持仓管理权限**按开仓来源划分，区分 4H 趋势、15m 量化、美股永续、组合 AI、传统 AI 和独立扫描线路。账户级风控仍跨策略生效。
+- **统一风险定仓与缩仓审计**：按实时权益百分比与策略固定风控预算取严定仓，并全程记录每一步缩仓推导链；
+- **本金变动一键联动调参**：充提本金后可在 Web 控制台读取实时权益，预览并按需联动更新 15m 预算、组合 AI 固定额度与账户兜底风控线（内置防误触熔断守卫）；
+- **多通道运行诊断控制室与安全恢复**：集中观测组合 AI、15m 量化、4H 趋势、美股永续、扫描器桥接的健康状态与近 7 天闭环绩效，监控事件循环 p95 延迟与跨资产逐仓原生止损覆盖，并支持**带已核验原生止损持仓的审计式人工熔断解除**；
+- **账户与系统级护栏**：支持账户最低权益止损、最大累计亏损上限、回撤三级防线（预警 / 禁开 / 强平）、连续亏损熔断、宏观经济日历（FOMC / CPI / NFP / PCE）事件风控及同币种并发交易锁。
+
+### 7. 现代响应式深色 HUD Web 控制台（中英双语）
+- 适配 **桌面端 / 折叠屏 / 移动端**，顶栏导航按常用优先级排布（PC 展示完整名称、小屏自动切换紧凑短名），内置中英双语一键切换与持久化；
+- 支持管理员口令 / 会话 / Google 绑定认证、只读安全锁、手动平仓二次验证以及 Telegram / Webhook / Bark 多通道告警通知。
+
+---
+
+## 界面预览与亮点详解
+
+> 以下截图均来自本系统真实 Web 前端控制台（使用脱敏演示数据渲染，不含任何实盘个人账户隐私）。
+
+### 1. 深色赛博 HUD 交易总览
+![仪表盘总览](./docs/images/01-dashboard.png)
+
+- **一屏掌控全局风控与资金健康**：顶部优先排布「仪表盘 / 持仓交易 / 美股永续 / 量化交易 / 信号扫描」导航与实时行情条，联动展示开仓安全状态灯、钱包余额与实时账户权益曲线、持仓浮盈亏、相对历史峰值回撤及美股永续实时摘要卡；
+- **多模式状态一目了然**：右上角徽标清晰标示当前运行引擎组合与可选模块状态，杜绝「黑盒运行」。
+
+---
+
+### 2. 持仓交易 × 实时 K 线保护位联动
+![持仓交易与 K 线联动](./docs/images/02-portfolio-kline.png)
+
+- **仓位与盘面深度融合**：左侧集中展示活跃持仓（自动计算保证金、组合 ROE、杠杆与策略归属）及当前活动挂单（含 GTX 限价单与交易所原生止损单）；
+- **保护价位直观上屏**：右侧集成 Lightweight Charts 专业 K 线图，自动叠加**开仓均价、分批止盈点、活动限价挂单与原生止损参考线**，一眼核对风险敞口。
+
+---
+
+### 3. 确定性双引擎量化中心（15m 短线回归 + 4H 中长线趋势）
+![双引擎量化中心](./docs/images/03-quant-dual-engine.png)
+
+- **默认 0 AI Token 成本、24×7 独立运行**：15m 多策略区间回归引擎与 4H 中长线趋势引擎（EMA20 被动 GTX）彼此解耦，不依赖扫描器或 LLM 即可独立值守；
+- **4H 趋势全透明状态面板**：实时展示 BTC 4H 宏观方向滤网、并发持仓与挂单配额、`+2.0R` 平半保本 + `4.0R` 止盈规则参数，以及逐币种的 `ADX / ER`、距 EMA20 偏离度与最新判定原因。
+
+---
+
+### 4. 智能回测 · AI 量化实验室
+![智能回测实验室](./docs/images/04-intelligent-backtest.png)
+
+- **量化策略历史回放**：直接复用线上 15m / 4H 策略引擎代码与本地历史 K 线缓存，采用悲观同棒止损优先撮合，避免“回测美化、实盘失真”；
+- **多折牛熊 Walk-Forward 与反过拟合评审**：自动输出净收益、利润因子（PF）、Calmar、最大回撤、多空盈亏拆分、跨牛/震荡/熊市多折分段表现与逐币归因表，并支持按需调用 LLM 做只读反过拟合诊断与带稳健门槛的一键参数应用。
+
+---
+
+### 5. 市场信号扫描器 & 流动性优先自动发现
+![市场信号扫描器](./docs/images/05-market-scanner.png)
+
+- 独立扫描交易与 AI 循环共用一个主模式。混合驱动复用扫描管线，候选经桥接进入组合评估。15m 和 4H 量化各自运行，组合 AI 对量化仓位只有读取权限。
+- **S/A/B 级信号分级与过滤器透视**：内置多维流动性加权榜单发现与全局黑白名单治理，每条信号清晰展示评分等级、触发价、方向与命中的过滤器明细。
+
+---
+
+### 6. 本金变动一键联动调参 & 多层风控底线
+![本金变动一键联动调参](./docs/images/06-capital-scaling-risk.png)
+
+- **充提本金不再手动算参数**：自动从交易所读取实时权益，对比当前 15m 预算档位偏离度，一键生成 **15m 量化预算 7 项 + 账户兜底风控线 2 项** 的联动建议对比表（4H 引擎按实时权益百分比自动计算，天然免调参）；
+- **内置防误触熔断守卫**：应用前自动校验账户最低权益止损线与实时权益的安全间距，确认资金到账并核对前后差异后方可一键原子生效。
+
+---
+
+### 7. AI 决策全链路透明审计（可选模块）
+![AI 决策透明审计](./docs/images/07-ai-decisions.png)
+
+- 组合决策记录按轮展示触发来源、候选预算、仓位保护、挂单预留和执行回执。图中为影子模式下的演示数据。
+- **严格权限隔离**：AI 仅只读感知 15m / 4H 确定性量化仓位，受统一持仓监控所有权矩阵约束，不可越权平仓或篡改量化原生止损。
+
+### 8. 扫描器回测与参数对比
+
+![扫描器回测演示，聚合等级从 A 改为 B 后各阶段的候选数量](./docs/images/08-scanner-replay.png)
+
+在「智能回测 → 扫描器回测」选择合约 K 线近似或实采快照。先看评级、冷却、流动性与桥接各阶段的流失，再比较样本外结果。图中使用演示数据，入选数量不代表成交笔数。
+
+规则回放无需模型。可选 AI 诊断和候选研究需要开启共享开关，调用可能产生费用。回测时可收起进度窗口。点击「对比并应用」核对当前值和目标值，确认后才会写入系统参数。
+
+[扫描与桥接架构](./docs/MARKET_SCANNER_DESIGN.md) · [组合决策与扫描器回测指南](./docs/portfolio-scanner.md) · [运行诊断与安全回归](./docs/OPERATIONAL_REVIEW.md) · [数据保留与归档](./docs/DATA_RETENTION_ZH.md)
+
+---
+
+### 9. 币安美股永续合约（TradFi）工作区
+![美股永续工作区](./docs/images/09-us-equity-perp.png)
+
+- **盘前闸门 × 盘中多策略**：顶部集中呈现当前执行模式（`live / shadow`）、决策模式、美东交易时段、独立资金预算与 `SPY / QQQ` 基准动量，自动计算路线 A 盘前方向与仓位缩放闸门；
+- **标的行情、盘口与挂单闭环**：内置实时 K 线与止盈止损参考线、指数基差/资金费率/盘口深度面板，支持 GTX 限价挂单、自适应保护 IOC 及美股独立组合回测。
+
+---
+
+### 10. 快捷设置、配置体检与 AI 配置副驾驶
+![快捷设置与 AI 配置副驾驶](./docs/images/10-quick-setup-copilot.png)
+
+- **高频总控与场景预设**：默认聚焦常用风控与开关，一键切换 4 套场景化预设并实时展示差异预览；顶部支持跨全部分类搜索参数键与中文说明；
+- **AI 配置副驾驶 + 快照回滚**：沿用当前已配置的主模型完成「智能改参草案 / AI 深度体检 / 语义找参数」，所有改动先经确定性风控校验并自动存档历史快照，支持随时一键回滚。
+
+---
+
+### 11. 多通道运行诊断控制室与逐仓保护核验
+![多通道运行诊断控制室](./docs/images/11-ops-diagnostics.png)
+
+- **全链路运行遥测**：一屏汇总运行版本、事件循环 p95/峰值延迟、内存占用、REST 错率与原生止损覆盖率，避免“隐性降级”；
+- **多通道 24h 漏斗与 7d 闭环**：按通道独立追踪「组合 AI / 15m 量化 / 4H 趋势 / 美股永续 / 扫描器桥接」的评估、成交、拦截主因与 7 天胜率/盈亏，下方附跨加密与美股的逐仓原生止损核验表。
+
+---
+
+## 系统架构
+
+图中各路径按配置启用。独立扫描交易和 AI 循环共用一个主模式。混合驱动将周期与扫描事件送入同一组合调度，持仓复核禁止开仓。可单独启用受控 A 级复核和周期等待重评，后者使用新行情与新预算决定是否开仓。量化引擎独立启停，共用账户风控。
+
+```mermaid
+flowchart TD
+    S["共享扫描管线"] --> F["过滤、评级与去重"] --> B["信号桥接与复核准入"]
+    B --> M["独立扫描交易"]
+    B --> E["通过桥接的事件"]
+    E --> D["统一调度与配额"]
+    P["周期评估"] --> D
+    W["周期等待条件满足后重新评估"] --> D
+    R["持仓复核（禁止开仓）"] --> D
+    D --> A["组合 AI 计划与预算"]
+    D --> L["传统 AI 循环"]
+    A --> H["影子记录"]
+    A --> V["执行校验"]
+    M --> G["账户风控与仓位归属"]
+    L --> G
+    V --> G
+    Q["15m 与 4H 独立量化"] --> G
+    U_EQ["美股永续引擎 (TradFi)"] --> G
+    G --> X["交易所执行与保护"]
+    X --> U["多通道诊断、审计与控制台"]
+    H --> U
+    C["快捷设置 / AI 配置副驾驶"] -.->|"校验 + 差异确认 + 快照"| G
+```
+
+组合 AI 执行目前仅支持 Binance，测试网与正式盘分别确认。扫描器回测在独立环境中比较候选，只有人工确认应用才会修改系统配置。
+
+---
+
+## 支持交易所与技术栈
+
+| 类别 | 组件 / 能力 | 说明 |
+| --- | --- | --- |
+| **交易所** | **Binance USDT-M** / **OKX** / **Gate.io** | 交易所适配范围广于组合 AI 执行范围。组合执行仅支持 Binance，具体能力以账户和运行环境校验为准 |
+| **后端运行时** | Node.js ≥ 20.19 · TypeScript (Strict) | 使用 `tsdown` 打包单文件 `dist/index.js`，附静态资源 gzip/brotli 预压缩 |
+| **Web 与图表** | Hono · Lightweight Charts · Chart.js | 原生深色 HUD 界面，零前端构建依赖 |
+| **AI 编排** | VoltAgent · Vercel AI SDK | 兼容 OpenRouter / DeepSeek / OpenAI / Anthropic / Gemini 等协议 |
+| **数据存储** | LibSQL (SQLite) | 本地单文件持久化，内置定时过程数据保留清理与完整性校验 |
+
+---
+
+## 快速开始
+
+### 1. 环境要求
+- **Node.js** `>= 20.19.0`（推荐 Node.js 20 LTS 或 22 LTS）
+- **npm** `>= 10`
+- 至少一个支持合约交易的交易所 API 账户（**强烈建议先使用测试网 Testnet 验证**）
+
+### 2. 安装依赖
+
+```bash
+git clone https://github.com/ls186/quant.ai.git
+cd quant.ai
+npm ci
+```
+
+### 3. 配置环境变量
+
+复制模板并按需填写你的交易所与安全配置：
+
+```bash
+cp .env.example .env
+```
+
+最小化快速启动示例（以 Binance USDT-M 测试网为例）：
+
+```env
+# Web 控制台端口与登录保护（强烈建议设置强密码）
+PORT=3100
+AUTH_PASSWORD=change_this_to_a_strong_password
+CLOSE_POSITION_PASSWORD=change_this_to_another_password
+
+# 交易所配置（支持 binance / okx / gate）
+EXCHANGE=binance
+BINANCE_USE_TESTNET=true
+BINANCE_API_KEY=your_testnet_api_key
+BINANCE_API_SECRET=your_testnet_api_secret
+
+# 基础风控参数（请务必按实际本金调整）
+INITIAL_BALANCE=300
+MAX_POSITIONS=3
+MAX_LEVERAGE=5
+ACCOUNT_STOP_LOSS_USDT=220
+ACCOUNT_TAKE_PROFIT_USDT=20000
+
+# 可选：启用 AI 交易循环或智能回测 AI 诊断时再填写
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+OPENAI_API_KEY=
+AI_MODEL_NAME=deepseek/deepseek-v3.2
+```
+
+### 4. 初始化并启动
+
+```bash
+# 初始化数据库
+npm run db:init
+
+# 开发模式（热重载）
+npm run dev
+
+# 生产构建与启动
+npm run build
+NODE_ENV=production npm run start
+```
+
+启动完成后访问 Web 控制台：`http://localhost:3100`。
+
+> **首次使用建议**：
+> 1. 先在测试网完成连通性与小额开平仓冒烟测试；
+> 2. 登录后在「**配置 → 账户与风控底线**」中使用「**本金变动一键联动调参**」与「**全局交易币种名单**」校准你的实盘本金与交易池；
+> 3. 在「**量化交易**」页核对 15m 与 4H 引擎状态，确认均正常运行后再考虑切入小资金实盘。
+
+---
+
+## 核心配置说明
+
+大部分运行参数均可直接在 Web 控制台「**配置**」页面实时查看、修改并持久化到数据库（无需频繁改 `.env`）：
+
+| 配置分类 | 关键环境变量 / 功能 | 默认值 / 说明 |
+| --- | --- | --- |
+| **常用总控（快捷设置与 AI 助手）** | 场景预设 / 配置体检 / 快照回滚 / AI 配置副驾驶 | 集中调整高频风控开关，提供跨全部分类搜索、零模型冲突体检、自动快照回滚及只读 AI 改参草案 |
+| **账户与风控底线** | `ACCOUNT_STOP_LOSS_USDT` / `ACCOUNT_MAX_LOSS_USDT` / `MAX_POSITIONS` / `MAX_LEVERAGE` | 账户兜底止损、最大累计亏损、并发持仓与杠杆硬上限、统一风险定仓、本金一键联动调参、全局黑白名单 |
+| **量化策略调优** | `QUANT_RANGE_REVERSION_MODE` / `QUANT_RANGE_PURE_EXIT_ENABLED` / `MIDTERM_4H_TREND_ENGINE_ENABLED` | 15m 区间回归（GTX / Pure Exit / 止损冷却）、4H 中长线趋势（EMA20 GTX / `+2R` 保本 / BTC 共振反转保护）与执行防追高保护 |
+| **监控保护 & 动态仓位** | `EXTREME_STOP_LOSS_PERCENT` / `PYRAMID_*` / `DYNREDUCE_*` | 代码级硬止损保护；金字塔加仓、主动减仓与低效退出仅作用于 AI / 扫描器仓位，15m/4H 量化自动豁免 |
+| **AI、美股永续与扫描器（可选）** | `TRADING_LOOPS_ENABLED` / `SCANNER_SIGNAL_PIPELINE_ENABLED` / `TOKENIZED_STOCK_*` / `NEWS_INSIGHT_ENABLED` | 独立扫描交易与 AI 循环共用主模式；美股永续（TradFi）具备独立预算、盘前闸门与 ORB/15m 策略；15m/4H 量化独立运行 |
+| **交易所与通知** | `EXCHANGE` / `BINANCE_USE_WEBSOCKET` / `NOTIFICATION_*` | 支持 Binance / OKX / Gate.io 凭据及 Telegram / Webhook / Bark 告警 |
+
+完整环境变量说明请参阅 [.env.example](./.env.example)。
+
+---
+
+## 部署方式（PM2）
+
+```bash
+npm ci
+npm run build
+npm run pm2:start
+npm run pm2:logs
+```
+
+> **生产部署注意**：
+> - `dist/` 与 `public/`（及预压缩 `public-compressed/`）必须同级部署，并保证工作目录为项目根目录；
+> - 务必妥善备份并保护 `.voltagent/`（SQLite 数据库目录）与 `logs/`；
+> - 切勿将 `.env` 或 `.voltagent/*.db` 提交到任何代码仓库。
+
+---
+
+## 常用命令与测试
+
+```bash
+# 类型检查与代码规范检查
+npm run typecheck
+npm run lint
+
+# 核心安全、双语与交易回归测试
+npm run test:safety:fast
+npm run test:i18n
+npm run test:scanner-lab
+npm run test:trading-safety
+
+# 关键策略、美股永续、快捷配置与风控专项单测
+npx tsx tests/system/binanceUsEquityPerp.test.ts
+npx tsx tests/system/usEquityQuantAndBacktest.test.ts
+npx tsx tests/system/configQuickCopilot.test.ts
+npx tsx tests/system/midTerm4hPartialTp.test.ts
+npx tsx tests/system/positionAdjustQuantGuard.test.ts
+npx tsx tests/system/scannerDiscoveryRanking.test.ts
+npx tsx tests/system/scannerDiscoveryPool.test.ts
+npx tsx tests/system/capitalScaling.test.ts
+
+# Binance 测试网冒烟检查（需 EXCHANGE=binance 且 BINANCE_USE_TESTNET=true）
+npx tsx --env-file=.env tests/system/binanceReadOnlyCheck.test.ts
+
+# 持仓一致性检查与交易分析
+npm run db:check-consistency
+npm run analyze:trades
+```
+
+---
+
+## 项目结构
+
+```text
+quant-ai-oss/
+├── src/
+│   ├── agents/           # LLM 交易与分析 Agent 定义
+│   ├── api/              # Hono HTTP API 路由与认证中间件
+│   ├── backtesting/      # 智能回测 · AI 量化实验室与历史回放引擎
+│   ├── config/           # 风险参数、高级配置 Schema 与默认值
+│   ├── database/         # LibSQL Schema、迁移与定期数据保留清理
+│   ├── portfolio/        # 组合决策、风险预算与执行回执
+│   ├── quant/            # 15m 多策略量化、所有权矩阵、定仓与自适应退出
+│   ├── scanner/          # 市场信号扫描器、加权榜单发现与过滤管线
+│   ├── scheduler/        # 交易循环、风险协调器、止损/止盈/动态仓位监控
+│   ├── services/         # 多交易所客户端、4H 趋势、美股永续、原生止损、快捷配置与运行诊断
+│   ├── system/           # 币种注册表、运行模式与全局运行时控制
+│   ├── tools/            # 下单执行、行情查询、账户与预警工具
+│   └── utils/            # 指标计算、日志、交易锁与通用工具
+├── public/               # 深色 HUD 前端控制台（HTML / CSS / JS）
+├── scripts/              # 运维、压缩、对账与测试辅助脚本
+├── tests/                # 系统级与策略级自动化回归测试
+├── docs/                 # 架构、部署与运维文档
+├── .env.example          # 环境变量配置模板
+└── LICENSE               # AGPL-3.0 开源许可证
+```
+
+---
+
+## 安全与风险声明
+
+> **重要免责声明**：
+> - 加密货币合约交易具有**极高市场风险与杠杆爆仓风险**，可能导致全部本金损失。
+> - 本项目仅供技术研究、量化学习与工程参考使用，**不构成任何投资或财务建议**。
+> - 历史回测表现不代表未来实盘收益；启用实盘前请务必充分理解策略逻辑并在测试网和小资金环境下充分验证。
+> - 使用本软件产生的一切交易盈亏及技术风险均由使用者自行承担。
+
+---
+
+## 开源协议与致谢
+
+- **开源协议**：本项目遵循 **[GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE)**。如果你修改了本项目并将其用于网络服务，请按 AGPL-3.0 协议要求开源相应修改代码。
+- **原始项目溯源**：本项目最初基于 **[https://github.com/195440/nof1.ai](https://github.com/195440/nof1.ai)** 衍生开发，谨向原作者及开源社区致谢。
+- **贡献方式**：欢迎提交 Issue 反馈问题，或通过 Pull Request 贡献策略研究、交易所适配、风控改进与多语言文档完善。
+
+
+---
+
+### 📡 Follow
+
+free trading signals — daily picks → https://194-242-56-10.sslip.io/m/gh

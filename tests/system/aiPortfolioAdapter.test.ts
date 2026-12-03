@@ -1,0 +1,693 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+const emergency = process.argv.includes("--missing-stop");
+import { createClient } from "@libsql/client";
+import { CREATE_TABLES_SQL } from "../../src/database/schema";
+import { defaults } from "../../src/portfolio/policy";
+import { saveConfiguration } from "../../src/portfolio/store";
+import { capturePortfolio } from "../../src/portfolio/capture";
+import { baseline } from "../../src/portfolio/planner";
+import { evaluatePortfolio } from "../../src/portfolio/runtime";
+import { executePortfolio } from "../../src/portfolio/executor";
+import {
+	dispatchContext,
+	saveDispatchConfig,
+	DISPATCH_DEFAULTS,
+} from "../../src/services/decisionDispatch";
+import { createExchangeClient } from "../../src/services/exchangeClient";
+import { mockNativeStops } from "./helpers/protectiveStops";
+import { recoverPortfolio } from "../../src/portfolio/recovery";
+assert.equal(process.env.BINANCE_API_KEY, "offline-fixture");
+const db = createClient({ url: process.env.DATABASE_URL! });
+const now = Date.now();
+await db.executeMultiple(CREATE_TABLES_SQL);
+await db.execute({
+	sql: "INSERT INTO system_config(key,value,updated_at) VALUES('decision-dispatch:lease',?,?)",
+	args: [
+		JSON.stringify({ owner: "fixture", until: now + 90000 }),
+		new Date().toISOString(),
+	],
+});
+await saveDispatchConfig(db, { ...DISPATCH_DEFAULTS, enabled: true });
+const cfg = await saveConfiguration(db, { ...defaults, mode: "execute" });
+const risk = (): any => ({
+	status: "verified",
+	basis: "exchange_equity",
+	currentEquity: 500,
+	remainingLossCapacity: null,
+	blockNew: false,
+	warn: false,
+	observedAt: new Date(now).toISOString(),
+});
+let order: any,
+	submitted = 0;
+const client = Object.assign(createExchangeClient(), {
+	...mockNativeStops(),
+	getPendingOrderRisk: async () => [],
+	getFuturesAccount: async () => ({
+		total: 500,
+		available: 450,
+		unrealisedPnl: 0,
+	}),
+	getFuturesCandles: async (symbol: string, interval: string) =>
+		Array.from({ length: 80 }, (_, i) => {
+			const ms =
+				interval === "1h" ? 3600000 : interval === "15m" ? 900000 : 300000;
+			const c =
+				100 +
+				(Math.min(i, 72) - 72 + (i - 79) * 0.12) *
+					(symbol.startsWith("SOL") ? 0.16 : 0.01) +
+				(i >= 72 && i % 2 === 0 ? -0.22 : 0);
+			return {
+				t: Math.floor(now / ms) * ms - (80 - i) * ms,
+				o: c - 0.05,
+				h: c + 0.1,
+				l: c - 0.1,
+				c,
+				v: i === 79 ? 3 : 1,
+			};
+		}),
+	getOrderBook: async () => ({
+		bids: [{ p: 99.99, s: 160000 }],
+		asks: [{ p: 100, s: 100000 }],
+	}),
+	getContractInfo: async () => ({
+		priceTick: 0.01,
+		lotSize: 0.001,
+		orderSizeMin: 0.001,
+		orderSizeMax: 100,
+		marketOrderSizeMax: 100,
+		quantoMultiplier: 1,
+		minNotional: 5,
+	}),
+	getOpenInterest: async () => ({ openInterest: 50 }),
+	getFundingRate: async () => ({ r: 0 }),
+	getPositions: async () =>
+		order
+			? [
+					{
+						contract: order.contract,
+						size: order.size,
+						positionSide: "long",
+						markPrice: 100,
+						entryPrice: 100,
+						leverage: 1,
+					},
+				]
+			: [],
+	getFuturesTicker: async () => ({
+		last: 100,
+		markPrice: 100,
+		volume: 10000000,
+		quoteVolume: 100000000,
+	}),
+	getFeeRates: async () => ({ maker: 0.0002, taker: 0.0005 }),
+	setLeverage: async () => {},
+	getOpenOrders: async () => [],
+	getOpenConditionalOrders: async () => [],
+	placeOrder: async (p: any) => {
+		await p.beforeSend();
+		submitted++;
+		order = {
+			...p,
+			id: "987",
+			status: "filled",
+			orderType: "limit",
+			positionSide: "long",
+			filled: p.size,
+			left: 0,
+			fill_price: 100,
+		};
+		return emergency ? order : { ...order, submissionReceipt: { ...order } };
+	},
+	getOrder: async () => {
+		if (!stopPosts) readsBeforeStop++;
+		return order;
+	},
+	getOrderByClientId: async () => order,
+	getExecutionFills: async () => [
+		{
+			id: "f1",
+			contract: order.contract,
+			side: "buy",
+			positionSide: "long",
+			orderId: "987",
+			quantity: order.size,
+			price: 100,
+			fee: 0.01,
+			feeCurrency: "USDT",
+			timestamp: now,
+		},
+	],
+} as any);
+let readsBeforeStop = 0, localRowsAtStop = -1;
+let stopPosts = 0,
+	lookups = 0,
+	stopClientId = "";
+const post = client.placeProtectiveStop!.bind(client);
+Object.assign(client, {
+	placeProtectiveStop: async (
+		contract: string,
+		side: "long" | "short",
+		price: number,
+		key: string,
+	) => {
+		stopPosts++;
+		localRowsAtStop = (await db.execute("SELECT * FROM positions")).rows.length;
+		stopClientId = key;
+		if (!emergency) await post(contract, side, price, key);
+		throw Error("ECONNRESET");
+	},
+	getProtectiveStopByClientId: async (contract: string, key: string) => {
+		assert.equal(key, stopClientId);
+		if (++lookups === 1 || emergency) return null;
+		return client.getProtectiveStop!(contract, "native-stop");
+	},
+});
+let conflictingClose = true;
+if (emergency) {
+	const enter = client.placeOrder.bind(client),
+		positions = client.getPositions.bind(client);
+	const fills = client.getExecutionFills.bind(client);
+	const lookup = client.getOrder.bind(client);
+	let exitOrder: any;
+	Object.assign(client, {
+		getPositions: async () => (exitOrder ? [] : positions()),
+		placeOrder: async (p: any) => {
+			if (!p.reduceOnly) return enter(p);
+			assert.equal(p.contract, order.contract);
+			assert.equal(p.size, -order.size);
+			await p.beforeSend?.();
+			submitted++;
+			return (exitOrder = {
+				...p,
+				id: "988",
+				status: "filled",
+				filled: order.size,
+				left: 0,
+				fill_price: 100,
+			});
+		},
+		getOrder: async (id: string, contract: string) => exitOrder ?? lookup(id, contract),
+		getExecutionFills: async (...args: any[]) => {
+			const open = await (fills as any)(...args);
+			return exitOrder
+				? [
+						...open,
+						{
+							...open[0],
+							id: "f2",
+							side: conflictingClose ? "buy" : "sell",
+							orderId: "988",
+						},
+					]
+				: open;
+		},
+	});
+}
+const s = await capturePortfolio({
+	db,
+	client,
+	...cfg,
+	cycle: "1",
+	allowed: ["BTC", "ETH", "SOL"],
+	risk,
+	eventRisk: async () => ({ blocked: false, reasons: [] }),
+});
+const plan = baseline(s);
+assert.notEqual(plan.preferred, "cash", JSON.stringify(s.blocks));
+const job: any = {
+	symbol: "ALL",
+	sources: ["periodic"],
+	environment: s.environment,
+	options: { dispatchKind: "portfolio", epoch: s.epoch, cycle: s.cycle },
+};
+const result = await dispatchContext.run(
+	{ job, leaseOwner: "fixture", valid: true, positions: [] },
+	() =>
+		evaluatePortfolio(db, s, {
+			now: Date.now,
+			assertCurrent: async () => {},
+			complete: async () => ({
+				text: JSON.stringify(plan),
+				model: "fixture",
+				usage: {},
+			}),
+			execute: (snapshot, v) =>
+				executePortfolio(db, client, snapshot, v, async () => {}, risk),
+		}),
+);
+assert.equal(stopPosts, 1, JSON.stringify(result));
+assert.equal(localRowsAtStop, 0, "native stop must precede position accounting");
+assert.equal(readsBeforeStop, emergency ? 1 : 0, "only bare ACK needs a read before protection");
+assert(lookups >= 2);
+if (emergency) {
+	assert.equal(submitted, 2, JSON.stringify(result));
+	assert.equal(result.reasonCode, "receipt_pending");
+	assert.equal(
+		(await db.execute("SELECT status FROM account_risk_reservations")).rows[0]
+			.status,
+		"uncertain",
+	);
+	conflictingClose = false;
+	await recoverPortfolio(db, client);
+	await recoverPortfolio(db, client);
+	assert.equal(submitted, 2);
+	assert.equal(stopPosts, 1);
+	assert.equal((await db.execute("SELECT fee FROM trades WHERE type='open'")).rows[0].fee,0.01);
+	assert.equal((await db.execute("SELECT fee FROM trades WHERE type='close'")).rows[0].fee,0.02);
+	assert.equal(
+		(await db.execute("SELECT count(*) n FROM positions WHERE ABS(quantity)>0"))
+			.rows[0].n,
+		0,
+	);
+	assert.equal(
+		(await db.execute("SELECT reason FROM ai_portfolio_cycles")).rows[0].reason,
+		"closed_after_fill",
+	);
+	assert.equal(
+		(await db.execute("SELECT remaining FROM account_risk_reservations"))
+			.rows[0].remaining,
+		0,
+	);
+	assert.equal(
+		(await db.execute("SELECT status FROM native_protection_intents")).rows[0]
+			.status,
+		"submitted",
+	);
+	assert(
+		JSON.parse(
+			String(
+				(
+					await db.execute(
+						"SELECT value FROM system_config WHERE key='safety:account_halt'",
+					)
+				).rows[0].value,
+			),
+		).closeRequired,
+	);
+	db.close();
+	console.log("PASS unprotected portfolio emergency close");
+} else {
+	assert.equal(result.reasonCode, "settled", JSON.stringify(result));
+	assert.equal(submitted, 1);
+	assert.equal(order.tif, "ioc");
+	assert.equal(order.price, 100);
+	assert.equal(
+		(await db.execute("SELECT * FROM ai_position_theses")).rows.length,
+		1,
+	);
+	assert.equal(
+		(await db.execute("SELECT * FROM trades WHERE order_id='987'")).rows.length,
+		1,
+	);
+	// A new plan can only reduce the exact position. Use a completed candle below
+	// the original stop and a recovered mark, so independent protection remains active.
+	await db.execute("UPDATE positions SET opened_at=datetime('now','-2 hours')");
+	assert.equal((await db.execute("SELECT fee FROM trades WHERE type='open'")).rows[0].fee, 0.01);
+	const original = order;
+	const oldCandles = client.getFuturesCandles.bind(client);
+	Object.assign(client, {
+		getExecutionFills: async () => [0,1].map(i=>({
+			id: "exit-"+i, contract:original.contract, side:"sell", positionSide:"long",
+			orderId:"988", quantity:original.size/2, price:100, fee:i ? 0.002 : 0.003,
+			feeCurrency:"USDT", timestamp:Date.now(),
+		})),
+		getFuturesCandles: async (...args: any[]) => {
+			const bars = await oldCandles(...args);
+			const last = bars.at(-1);
+			Object.assign(last, { o: 95, c: 95, h: 96, l: 94 });
+			return bars;
+		},
+		getPositions: async () =>
+			order === original
+				? [
+						{
+							contract: original.contract,
+							size: original.size,
+							positionSide: "long",
+							markPrice: 100,
+							entryPrice: 100,
+							leverage: 1,
+						},
+					]
+				: [],
+		placeOrder: async (p: any) => {
+			assert(p.reduceOnly);
+			await p.beforeSend?.();
+			submitted++;
+			order = {
+				...p,
+				id: "988",
+				status: "filled",
+				filled: Math.abs(p.size),
+				left: 0,
+				fill_price: 100,
+			};
+			return order;
+		},
+	});
+	const review = await capturePortfolio({
+		db,
+		client,
+		...cfg,
+		cycle: "2",
+		allowed: ["BTC", "ETH", "SOL"],
+		risk,
+		eventRisk: async () => ({ blocked: false, reasons: [] }),
+	});
+	const proposal = baseline(review);
+	assert.equal(proposal.reviews.length, 1, JSON.stringify(review.holdings));
+	assert.equal(proposal.reviews[0].thesis, "invalidated");
+	proposal.reviews[0].action = "close";
+	proposal.preferred = "cash";
+	for (const c of proposal.choices) c.action = "reject";
+	job.options.cycle = review.cycle;
+	const positions = (await db.execute("SELECT * FROM positions")).rows;
+	const exit = await dispatchContext.run(
+		{ job, leaseOwner: "fixture", valid: true, positions },
+		() =>
+			evaluatePortfolio(db, review, {
+				now: Date.now,
+				assertCurrent: async () => {},
+				complete: async () => ({
+					text: JSON.stringify(proposal),
+					model: "fixture",
+					usage: {},
+				}),
+				execute: (snapshot, v) =>
+					executePortfolio(db, client, snapshot, v, async () => {}, risk),
+			}),
+	);
+	assert(
+		exit.completed,
+		JSON.stringify([
+			exit,
+			(
+				await db.execute(
+					"SELECT status,receipt FROM ai_portfolio_actions WHERE action='close'",
+				)
+			).rows,
+		]),
+	);
+	assert.equal(submitted, 2);
+	assert.equal(
+		(await db.execute("SELECT * FROM positions WHERE ABS(quantity)>0")).rows
+			.length,
+		0,
+	);
+	const closed = (await db.execute("SELECT fee,pnl FROM trades WHERE type='close'")).rows[0];
+	assert.equal(closed.fee,0.015);
+	assert.equal(closed.pnl,-0.015);
+	// Verify IOC slight adverse price drift within approved band succeeds while out-of-band drift rejects with portfolio_quote.
+	{
+		await db.execute("UPDATE trades SET timestamp=datetime('now','-6 hours')");
+		let liveBid = 99.99, liveAsk = 100;
+		let driftedOrder: any = null;
+		let driftSubmitted = 0;
+		Object.assign(client, {
+			getFuturesCandles: oldCandles,
+			getOrderBook: async () => ({
+				bids: [{ p: liveBid, s: 160000 }],
+				asks: [{ p: liveAsk, s: 100000 }],
+			}),
+			getPositions: async () =>
+				driftedOrder
+					? [{
+						contract: driftedOrder.contract,
+						size: driftedOrder.size,
+						positionSide: "long",
+						markPrice: driftedOrder.fill_price,
+						entryPrice: driftedOrder.fill_price,
+						leverage: 1,
+					}]
+					: [],
+			placeOrder: async (p: any) => {
+				await p.beforeSend();
+				driftSubmitted++;
+				driftedOrder = {
+					...p,
+					id: "990",
+					status: "filled",
+					orderType: "limit",
+					positionSide: "long",
+					filled: p.size,
+					left: 0,
+					fill_price: p.price,
+				};
+				return { ...driftedOrder, submissionReceipt: { ...driftedOrder } };
+			},
+			getOrder: async () => driftedOrder,
+			getOrderByClientId: async () => driftedOrder,
+			getExecutionFills: async () => driftedOrder ? [{
+				id: "f-drift",
+				contract: driftedOrder.contract,
+				side: "buy",
+				positionSide: "long",
+				orderId: "990",
+				quantity: driftedOrder.size,
+				price: driftedOrder.fill_price,
+				fee: 0.01,
+				feeCurrency: "USDT",
+				timestamp: Date.now(),
+			}] : [],
+			placeProtectiveStop: async (contract: string, side: "long" | "short", price: number, key: string) =>
+				post(contract, side, price, key),
+			getProtectiveStopByClientId: async (contract: string) =>
+				client.getProtectiveStop!(contract, "native-stop"),
+		});
+		// Out-of-band jump (+2%) must still be rejected with portfolio_quote and 0 orders sent.
+		const sOut = await capturePortfolio({
+			db, client, ...cfg, cycle: "3", allowed: ["BTC", "ETH", "SOL"], risk,
+			eventRisk: async () => ({ blocked: false, reasons: [] }),
+		});
+		const pOut = baseline(sOut);
+		assert.notEqual(pOut.preferred, "cash");
+		job.options.cycle = sOut.cycle;
+		const resOut = await dispatchContext.run(
+			{ job, leaseOwner: "fixture", valid: true, positions: [] },
+			() => evaluatePortfolio(db, sOut, {
+				now: Date.now,
+				assertCurrent: async () => {},
+				complete: async () => {
+					liveBid = 101.99; liveAsk = 102.00;
+					return { text: JSON.stringify(pOut), model: "fixture", usage: {} };
+				},
+				execute: (snapshot, v) => executePortfolio(db, client, snapshot, v, async () => {}, risk),
+			}),
+		);
+		assert.equal(resOut.reasonCode, "portfolio_quote", JSON.stringify(resOut));
+		assert.equal(driftSubmitted, 0);
+
+		// In-band slight adverse drift (+0.08%, inside approved band) must succeed and respect range & risk cap.
+		liveBid = 99.99; liveAsk = 100.00;
+		const sIn = await capturePortfolio({
+			db, client, ...cfg, cycle: "4", allowed: ["BTC", "ETH", "SOL"], risk,
+			eventRisk: async () => ({ blocked: false, reasons: [] }),
+		});
+		const pIn = baseline(sIn);
+		const picked = sIn.candidates.find((c) => c.id === pIn.preferred)!;
+		assert(picked.range[1] > 100.1, `expected wider range[1] > 100.1, got ${picked.range[1]}`);
+		job.options.cycle = sIn.cycle;
+		const resIn = await dispatchContext.run(
+			{ job, leaseOwner: "fixture", valid: true, positions: [] },
+			() => evaluatePortfolio(db, sIn, {
+				now: Date.now,
+				assertCurrent: async () => {},
+				complete: async () => {
+					liveBid = 100.07; liveAsk = 100.08;
+					return { text: JSON.stringify(pIn), model: "fixture", usage: {} };
+				},
+				execute: (snapshot, v) => executePortfolio(db, client, snapshot, v, async () => {}, risk),
+			}),
+		);
+		assert.equal(resIn.reasonCode, "settled", JSON.stringify(resIn));
+		assert.equal(driftSubmitted, 1);
+		assert(driftedOrder.price > 100 && driftedOrder.price <= picked.range[1], `unexpected drifted price ${driftedOrder.price}`);
+		const driftedPos = (
+			await db.execute({
+				sql: "SELECT entry_price, stop_loss, profit_target FROM positions WHERE symbol = ? AND ABS(quantity) > 0",
+				args: [picked.quote.symbol],
+			})
+		).rows[0];
+		assert(driftedPos, "expected opened portfolio position row");
+		const expectedFallbackTp =
+			picked.quote.side === "long"
+				? picked.quote.entry + (picked.quote.entry - picked.quote.stop) * 3
+				: Math.max(picked.quote.entry - (picked.quote.stop - picked.quote.entry) * 3, picked.quote.entry * 0.1);
+		assert(
+			Number(driftedPos.profit_target) > 0 &&
+				Math.abs(Number(driftedPos.profit_target) - expectedFallbackTp) <= 0.02,
+			`expected 3R fallback profit_target near ${expectedFallbackTp}, got ${driftedPos.profit_target}`,
+		);
+	}
+	// Verify AI Portfolio v2 execution fixes:
+	// (a) Portfolio GTX uses 90-minute TTL and does not fail resting_budget_changed when margin > equity*0.15;
+	// (b) currentEntry survives <= 5% micro-drift in equity/budget while still rejecting a large budget collapse.
+	{
+		await db.execute("DELETE FROM positions");
+		await db.execute("DELETE FROM trades");
+		await db.execute("DELETE FROM account_risk_reservations");
+		await db.execute("DELETE FROM ai_position_theses");
+		const origRestingEnv = process.env.LLM_RESTING_LIMIT_ORDER_ENABLED;
+		const origLoopsEnv = process.env.TRADING_LOOPS_ENABLED;
+		process.env.LLM_RESTING_LIMIT_ORDER_ENABLED = "true";
+		process.env.TRADING_LOOPS_ENABLED = "true";
+		try {
+			await (await import("../../src/system/operationMode")).setOperationMode("trading_loop");
+			const gtxCfg = await saveConfiguration(db, {
+				...defaults,
+				mode: "execute",
+				resting: true,
+				leverage: 2,
+				riskPercent: 0.8,
+				tradeLoss: 2.5,
+				aiLoss: 5,
+				dailyLoss: 10,
+				accountLoss: 15,
+				marginLimit: 80,
+				grossLimit: 250,
+				sideLimit: 250,
+				symbolLimit: 200,
+			});
+			let liveEquity = 290;
+			let liveAvailable = 250;
+			let restingSubmitted = 0;
+			const gtxRisk = (): any => ({
+				status: "verified",
+				basis: "exchange_equity",
+				currentEquity: liveEquity,
+				remainingLossCapacity: null,
+				blockNew: false,
+				warn: false,
+				observedAt: new Date().toISOString(),
+			});
+			const gtxClient = Object.assign(Object.create(Object.getPrototypeOf(client)), client, {
+				getFuturesAccount: async () => ({
+					total: liveEquity,
+					available: liveAvailable,
+					unrealisedPnl: 0,
+				}),
+				getPositions: async () => [],
+				getOrderBook: async () => ({
+					bids: [{ p: 99.99, s: 160000 }],
+					asks: [{ p: 100, s: 100000 }],
+				}),
+				getOpenOrders: async () => [],
+				getPendingOrderRisk: async () => [],
+				placeOrder: async (p: any) => {
+					await p.beforeSend?.();
+					restingSubmitted++;
+					return {
+						...p,
+						id: "gtx-901",
+						status: "open",
+						orderType: "limit",
+						positionSide: "long",
+						filled: 0,
+						left: p.size,
+					};
+				},
+				getOrder: async () => ({
+					id: "gtx-901",
+					status: "open",
+					filled: 0,
+					left: 1,
+				}),
+			});
+			const sGtx = await capturePortfolio({
+				db,
+				client: gtxClient,
+				...gtxCfg,
+				cycle: "gtx-v2-1",
+				allowed: ["BTC", "ETH", "SOL"],
+				risk: gtxRisk,
+				eventRisk: async () => ({ blocked: false, reasons: [] }),
+			});
+			const gtxPlan = baseline(sGtx);
+			const gtxChoice = gtxPlan.choices.find((c) => c.action === "select")!;
+			const gtxCand = sGtx.candidates.find((c) => c.id === gtxChoice.candidateId)!;
+			assert(gtxCand.makerPrice, "expected makerPrice on GTX candidate");
+			assert(
+				gtxCand.budget.ok && gtxCand.budget.margin > 290 * 0.15,
+				`expected approved margin (${gtxCand.budget.ok ? gtxCand.budget.margin : 0}) > 290*0.15 (43.5)`,
+			);
+			gtxChoice.execution = "gtx";
+			job.options.epoch = sGtx.epoch;
+			job.options.cycle = sGtx.cycle;
+			// (a1) Simulate ~2% live equity tick down during LLM latency -> must still succeed (micro-drift <= 5%).
+			const beforePlaceMs = Date.now();
+			const gtxRes = await dispatchContext.run(
+				{ job, leaseOwner: "fixture", valid: true, positions: [] },
+				() =>
+					evaluatePortfolio(db, sGtx, {
+						now: Date.now,
+						assertCurrent: async () => {},
+						complete: async () => {
+							liveEquity = 285; // ~1.7% micro-drift
+							return { text: JSON.stringify(gtxPlan), model: "fixture", usage: {} };
+						},
+						execute: (snapshot, v) =>
+							executePortfolio(db, gtxClient, snapshot, v, async () => {}, gtxRisk),
+					}),
+			);
+			assert.equal(gtxRes.reasonCode, "portfolio_resting", JSON.stringify(gtxRes));
+			assert.equal(restingSubmitted, 1);
+			const restingRow = (
+				await db.execute("SELECT expires_at, margin_usdt FROM llm_resting_orders WHERE status='open' ORDER BY created_at DESC LIMIT 1")
+			).rows[0];
+			assert(restingRow, "expected open portfolio resting order row");
+			const ttlMin = (Date.parse(String(restingRow.expires_at)) - beforePlaceMs) / 60000;
+			assert(
+				ttlMin >= 85 && ttlMin <= 95,
+				`expected portfolio GTX TTL ~90m, got ${ttlMin.toFixed(1)}m`,
+			);
+
+			// (a2) Large equity collapse (-35%) must still strictly reject with budget_changed.
+			await db.execute("DELETE FROM llm_resting_orders");
+			await db.execute("DELETE FROM account_risk_reservations");
+			liveEquity = 290;
+			const sCollapse = await capturePortfolio({
+				db,
+				client: gtxClient,
+				...gtxCfg,
+				cycle: "gtx-v2-2",
+				allowed: ["BTC", "ETH", "SOL"],
+				risk: gtxRisk,
+				eventRisk: async () => ({ blocked: false, reasons: [] }),
+			});
+			const collapsePlan = baseline(sCollapse);
+			collapsePlan.choices.find((c) => c.action === "select")!.execution = "gtx";
+			job.options.cycle = sCollapse.cycle;
+			const collapseRes = await dispatchContext.run(
+				{ job, leaseOwner: "fixture", valid: true, positions: [] },
+				() =>
+					evaluatePortfolio(db, sCollapse, {
+						now: Date.now,
+						assertCurrent: async () => {},
+						complete: async () => {
+							liveEquity = 180; // -38% real drop -> must reject!
+							return { text: JSON.stringify(collapsePlan), model: "fixture", usage: {} };
+						},
+						execute: (snapshot, v) =>
+							executePortfolio(db, gtxClient, snapshot, v, async () => {}, gtxRisk),
+					}),
+			);
+			assert.equal(collapseRes.reasonCode, "budget_changed", JSON.stringify(collapseRes));
+			assert.equal(restingSubmitted, 1, "no order should be submitted on large budget collapse");
+		} finally {
+			if (origRestingEnv === undefined) delete process.env.LLM_RESTING_LIMIT_ORDER_ENABLED;
+			else process.env.LLM_RESTING_LIMIT_ORDER_ENABLED = origRestingEnv;
+			if (origLoopsEnv === undefined) delete process.env.TRADING_LOOPS_ENABLED;
+			else process.env.TRADING_LOOPS_ENABLED = origLoopsEnv;
+		}
+	}
+	db.close();
+	console.log("PASS portfolio adapter");
+	execFileSync(
+		process.execPath,
+		[...process.execArgv, process.argv[1], "--missing-stop"],
+		{ stdio: "inherit", windowsHide: true },
+	);
+}

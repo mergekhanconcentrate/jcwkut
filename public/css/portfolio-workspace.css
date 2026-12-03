@@ -1,0 +1,1611 @@
+/* 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh */
+/* ==========================================================================
+   Quant.AI Mobile Single-Row Topbar & Portfolio/Trading Terminal Upgrade
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. STRICT SINGLE-ROW TOPBAR ON MOBILE & TABLET (<= 768px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  body {
+    --topbar-height: 54px;
+    --main-tabs-height: 52px;
+  }
+
+  .top-bar {
+    height: var(--topbar-height);
+    min-height: var(--topbar-height);
+    padding: 0 12px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .top-bar .logo-area {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 7px;
+    white-space: nowrap;
+  }
+
+  .top-bar .logo-img {
+    width: 24px !important;
+    height: 24px !important;
+    flex: 0 0 24px;
+  }
+
+  .top-bar .logo-text {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .top-bar .system-status {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  /* Trim redundant clock & verbose text on mobile to guarantee single row */
+  .top-bar #lastUpdate,
+  .top-bar .system-heartbeat #sync-health-label {
+    display: none;
+  }
+
+  .top-bar .system-heartbeat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    flex: 0 0 auto;
+  }
+
+  .top-bar .system-heartbeat .status-dot {
+    width: 8px;
+    height: 8px;
+    margin: 0;
+  }
+
+  .top-bar #google-bound-label {
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 6px;
+    border: 1px solid rgba(10, 255, 96, 0.32);
+    background: rgba(10, 255, 96, 0.08);
+    color: #8ee8b5;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .top-bar #google-bind-btn {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .top-bar #login-btn {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 375px) {
+  .top-bar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .top-bar .logo-text {
+    font-size: 14px;
+  }
+  .top-bar #google-bound-label {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .top-bar #google-bind-btn,
+  .top-bar #login-btn {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. PORTFOLIO / TRADING TERMINAL UPGRADE (#tab-portfolio)
+   -------------------------------------------------------------------------- */
+#tab-portfolio {
+  --pf-line: rgba(159, 194, 215, 0.16);
+  --pf-line-strong: rgba(0, 243, 255, 0.28);
+  --pf-surface-card: rgba(12, 22, 38, 0.72);
+  --pf-surface-subtle: rgba(159, 194, 215, 0.04);
+  --pf-muted: #93aab8;
+  font-family: var(--font-cn-sans), sans-serif;
+}
+
+#tab-portfolio .portfolio-layout {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+#tab-portfolio .panel-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--neon-cyan);
+  margin: 0;
+}
+
+#tab-portfolio .cyber-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 0;
+  font-family: var(--font-cn-sans), sans-serif;
+  font-size: 12px;
+  box-shadow: none;
+  text-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#tab-portfolio .cyber-btn:not(.btn-danger, .ops-btn-warning, .btn-muted, .is-active):hover:not(:disabled) {
+  background: rgba(0, 243, 255, 0.1);
+  color: var(--neon-cyan);
+}
+
+#tab-portfolio .cyber-input {
+  min-height: 38px;
+  margin: 0;
+  border-radius: 0;
+}
+
+#tab-portfolio .cyber-input:focus {
+  border-color: var(--neon-cyan);
+}
+
+/* --- Top Summary Command Strip --- */
+#tab-portfolio .portfolio-summary {
+  padding: 18px 20px 16px;
+}
+
+#tab-portfolio .portfolio-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-subtitle {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+
+#tab-portfolio .portfolio-secondary-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+#tab-portfolio .portfolio-secondary-tools .cyber-btn {
+  min-width: auto;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+
+/* Primary 4 KPI cards */
+#tab-portfolio .portfolio-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#tab-portfolio .portfolio-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--pf-surface-card);
+  border: 1px solid var(--pf-line);
+  border-top: 2px solid rgba(0, 243, 255, 0.35);
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-kpi-card.is-pnl {
+  border-top-color: rgba(10, 255, 96, 0.45);
+}
+
+#tab-portfolio .portfolio-kpi-card .stat-label {
+  font-size: 12px;
+  color: var(--pf-muted);
+  letter-spacing: 0.02em;
+}
+
+#tab-portfolio .portfolio-kpi-card .stat-val {
+  font: var(--ui-kpi);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+/* Secondary Health / Audit Status Strip */
+#tab-portfolio .portfolio-health-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  background: var(--pf-surface-subtle);
+  border: 1px solid var(--pf-line);
+  font-size: 12px;
+}
+
+#tab-portfolio .portfolio-health-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-health-item .stat-label {
+  color: var(--pf-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#tab-portfolio .portfolio-health-item .stat-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+#tab-portfolio .portfolio-health-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--pf-line);
+}
+
+/* --- Main Grid: Positions Top, Trades (1.55fr) + Reconciliation (0.85fr) --- */
+#tab-portfolio .portfolio-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.85fr);
+  grid-template-areas:
+    "positions positions"
+    "trades reconciliation";
+  gap: 18px;
+  align-items: start;
+}
+
+/* --- Positions Panel --- */
+#tab-portfolio .portfolio-positions-section {
+  padding: 18px 20px;
+}
+
+#tab-portfolio .portfolio-positions-section .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-positions-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+#tab-portfolio .position-order-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin: 0;
+  cursor: pointer;
+}
+
+#tab-portfolio .position-order-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--pf-line);
+  border-radius: 3px;
+  background: rgba(159, 194, 215, 0.05);
+  color: var(--pf-muted);
+  font-family: var(--font-cn-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+#tab-portfolio .position-order-control:hover .position-order-trigger,
+#tab-portfolio .position-order-control:focus-within .position-order-trigger {
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.09);
+  box-shadow: 0 0 8px rgba(0, 243, 255, 0.16);
+}
+
+#tab-portfolio .position-order-control.is-sorted .position-order-trigger {
+  border-color: rgba(0, 243, 255, 0.45);
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.1);
+  padding: 0 7px;
+}
+
+#tab-portfolio .position-order-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
+#tab-portfolio .position-order-badge:empty {
+  display: none;
+}
+
+#tab-portfolio .position-order-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+  background: var(--bg-panel-solid);
+  color: var(--text-main);
+}
+
+#tab-portfolio .position-order-select option {
+  background: var(--bg-panel-solid);
+  color: var(--text-main);
+}
+
+#tab-portfolio .portfolio-positions-hint {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+
+#tab-portfolio .portfolio-positions-table {
+  border-collapse: collapse;
+}
+
+#tab-portfolio .portfolio-positions-table th {
+  background: rgba(159, 194, 215, 0.05);
+  color: var(--pf-muted);
+  font-family: var(--font-cn-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-positions-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--pf-line);
+  font-size: 13px;
+}
+
+#tab-portfolio .portfolio-positions-table tbody tr:not(.portfolio-empty-row):hover {
+  background: rgba(0, 243, 255, 0.04);
+}
+
+#tab-portfolio .portfolio-positions-table th:nth-child(1),
+#tab-portfolio .portfolio-positions-table td:nth-child(1) { width: 19%; }
+#tab-portfolio .portfolio-positions-table th:nth-child(2),
+#tab-portfolio .portfolio-positions-table td:nth-child(2) { width: 12%; }
+#tab-portfolio .portfolio-positions-table th:nth-child(3),
+#tab-portfolio .portfolio-positions-table td:nth-child(3) { width: 20%; }
+#tab-portfolio .portfolio-positions-table th:nth-child(4),
+#tab-portfolio .portfolio-positions-table td:nth-child(4) { width: 18%; }
+#tab-portfolio .portfolio-positions-table th:nth-child(5),
+#tab-portfolio .portfolio-positions-table td:nth-child(5) { width: 11%; }
+#tab-portfolio .portfolio-positions-table th:nth-child(6),
+#tab-portfolio .portfolio-positions-table td:nth-child(6) { width: 20%; }
+
+#tab-portfolio .portfolio-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  background: var(--pf-surface-subtle);
+  border: 1px dashed var(--pf-line);
+  text-align: left;
+}
+
+#tab-portfolio .portfolio-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#tab-portfolio .portfolio-empty-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+#tab-portfolio .portfolio-empty-copy span {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+
+/* --- Trades & K-Line Terminal Panel --- */
+#tab-portfolio .portfolio-trades-section {
+  padding: 18px 20px;
+}
+
+#tab-portfolio .portfolio-trades-section .panel-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-trades-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#tab-portfolio #tradesCount {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border: 1px solid var(--pf-line);
+  background: var(--pf-surface-subtle);
+  color: var(--pf-muted);
+}
+
+#tab-portfolio .trade-chart-panel {
+  border: 1px solid var(--pf-line);
+  background: rgba(6, 12, 22, 0.85);
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+#tab-portfolio .trade-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  width: 100%;
+  container-type: inline-size;
+  container-name: trade-tools;
+}
+
+#tab-portfolio .trade-tools-chart-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+#tab-portfolio .trade-symbol-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+#tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-search {
+  width: 112px;
+  flex: 0 0 112px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+#tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-select {
+  width: 176px;
+  min-width: 142px;
+  max-width: 220px;
+  flex: 0 1 176px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 8px;
+}
+
+#tab-portfolio .trade-tools-row .cyber-input.trade-chart-input {
+  width: 120px;
+  flex: 0 0 120px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+#tab-portfolio .trade-tools-row .cyber-input.trade-chart-select {
+  width: 78px;
+  flex: 0 0 78px;
+  font-family: var(--font-mono);
+}
+
+#tab-portfolio .trade-tf-pills {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--pf-line);
+  background: rgba(11, 21, 32, 0.9);
+}
+
+#tab-portfolio .trade-tf-pill {
+  border: 0;
+  border-right: 1px solid var(--pf-line);
+  background: transparent;
+  color: var(--pf-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 0 9px;
+  min-height: 34px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#tab-portfolio .trade-tf-pill:last-child {
+  border-right: 0;
+}
+
+#tab-portfolio .trade-tf-pill:hover {
+  color: var(--text-main);
+  background: rgba(0, 243, 255, 0.06);
+}
+
+#tab-portfolio .trade-tf-pill.is-active {
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.14);
+  font-weight: 600;
+}
+
+#tab-portfolio .trade-marker-toggle-btn.is-off {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+#tab-portfolio .trade-marker-layer.is-hidden {
+  display: none !important;
+}
+
+#tab-portfolio .trade-tools-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+#tab-portfolio .trade-chart-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--pf-muted);
+  white-space: nowrap;
+}
+
+#tab-portfolio .trade-chart-canvas-wrap {
+  height: clamp(340px, 44vh, 460px);
+  border: 1px solid rgba(159, 194, 215, 0.12);
+  background: #060b14;
+}
+
+/* --- Trade Table Toolbar & Table --- */
+#tab-portfolio .trade-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--pf-line);
+  margin-bottom: 6px;
+}
+
+#tab-portfolio .trade-table-toolbar-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+#tab-portfolio .trade-table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#tab-portfolio .portfolio-trades-table th {
+  background: rgba(159, 194, 215, 0.05);
+  color: var(--pf-muted);
+  font-family: var(--font-cn-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-trades-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--pf-line);
+  font-size: 12.5px;
+}
+
+#tab-portfolio .portfolio-trades-table tbody tr:not(.portfolio-empty-row):hover {
+  background: rgba(0, 243, 255, 0.05);
+}
+
+#tab-portfolio .portfolio-trades-table tbody tr.trade-row-active {
+  background: rgba(0, 243, 255, 0.11);
+  box-shadow: inset 2px 0 0 var(--neon-cyan);
+}
+
+#tab-portfolio .trade-symbol-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.trade-source-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  font-family: var(--font-cn-sans), sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.trade-source-badge.is-manual {
+  color: #ffd166;
+  background: rgba(255, 196, 61, 0.12);
+  border-color: rgba(255, 196, 61, 0.38);
+}
+
+.trade-source-badge.is-ai {
+  color: #c7a6ff;
+  background: rgba(168, 120, 255, 0.13);
+  border-color: rgba(168, 120, 255, 0.4);
+}
+
+.trade-source-badge.is-quant {
+  color: #4be8f5;
+  background: rgba(0, 243, 255, 0.1);
+  border-color: rgba(0, 243, 255, 0.34);
+}
+
+.trade-source-badge.is-external {
+  color: #b7c9d9;
+  background: rgba(148, 175, 198, 0.12);
+  border-color: rgba(148, 175, 198, 0.34);
+}
+
+.trade-source-badge.is-unknown {
+  color: var(--pf-muted, #8ea5b8);
+  background: rgba(142, 165, 184, 0.08);
+  border-color: rgba(142, 165, 184, 0.22);
+}
+
+@media (min-width: 769px) {
+  #tab-portfolio .portfolio-trades-table {
+    min-width: 780px;
+    width: 100%;
+    table-layout: fixed;
+  }
+  #tab-portfolio .portfolio-trades-table th:nth-child(1),
+  #tab-portfolio .portfolio-trades-table td:nth-child(1) { width: 12%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(2),
+  #tab-portfolio .portfolio-trades-table td:nth-child(2) { width: 13%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(3),
+  #tab-portfolio .portfolio-trades-table td:nth-child(3) { width: 16%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(4),
+  #tab-portfolio .portfolio-trades-table td:nth-child(4) { width: 8%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(5),
+  #tab-portfolio .portfolio-trades-table td:nth-child(5) { width: 8%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(6),
+  #tab-portfolio .portfolio-trades-table td:nth-child(6) { width: 12%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(7),
+  #tab-portfolio .portfolio-trades-table td:nth-child(7) { width: 10%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(8),
+  #tab-portfolio .portfolio-trades-table td:nth-child(8) { width: 10%; }
+  #tab-portfolio .portfolio-trades-table th:nth-child(9),
+  #tab-portfolio .portfolio-trades-table td:nth-child(9) { width: 11%; }
+  #tab-portfolio .portfolio-trades-table td.trade-source-cell {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 768px) {
+  #tab-portfolio .portfolio-trades-table td.trade-source-cell,
+  #tab-portfolio .portfolio-trades-table td.trade-symbol-cell {
+    min-width: 0;
+    gap: 6px;
+  }
+  #tab-portfolio .portfolio-trades-table td.trade-source-cell .trade-source-badge {
+    max-width: 74%;
+    height: 21px;
+    font-size: 11px;
+  }
+}
+
+/* --- Reconciliation Panel --- */
+#tab-portfolio .portfolio-reconciliation-section {
+  padding: 18px 20px;
+}
+
+#tab-portfolio .portfolio-reconciliation-section .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-reconciliation-section .reconciliation-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+#tab-portfolio .portfolio-reconciliation-section .reconciliation-metric {
+  border: 1px solid var(--pf-line);
+  background: var(--pf-surface-card);
+  padding: 9px 11px;
+  min-height: 0;
+}
+
+#tab-portfolio .portfolio-reconciliation-section .reconciliation-metric .stat-label {
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+
+#tab-portfolio .portfolio-reconciliation-section .reconciliation-metric .stat-val {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#tab-portfolio .portfolio-reconciliation-section .startup-check-details {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--pf-line);
+  background: var(--pf-surface-subtle);
+  font-size: 12px;
+  color: var(--pf-muted);
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------------------------
+   3. RESPONSIVE PORTFOLIO LAYOUT (TABLET & MOBILE)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1200px) {
+  #tab-portfolio .portfolio-main-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "positions"
+      "trades"
+      "reconciliation";
+  }
+  #tab-portfolio .portfolio-reconciliation-section .reconciliation-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  }
+  #tab-portfolio .portfolio-reconciliation-section #reconciliation-refresh {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  #tab-portfolio .hud-panel {
+    padding: 14px;
+  }
+
+  #tab-portfolio .portfolio-layout,
+  #tab-portfolio .portfolio-main-grid {
+    gap: 12px;
+  }
+
+  #tab-portfolio .portfolio-summary-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  #tab-portfolio .portfolio-title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #tab-portfolio .portfolio-subtitle,
+  #tab-portfolio .portfolio-positions-hint {
+    display: none;
+  }
+
+  #tab-portfolio .portfolio-secondary-tools {
+    width: auto;
+    display: inline-flex !important;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  #tab-portfolio .portfolio-secondary-tools .cyber-btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  /* Compact 2x2 KPI cards on mobile */
+  #tab-portfolio .portfolio-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #tab-portfolio .portfolio-kpi-card {
+    padding: 10px 11px;
+    gap: 4px;
+  }
+
+  #tab-portfolio .portfolio-kpi-card .stat-val {
+    font-size: 17px;
+  }
+
+  #tab-portfolio .portfolio-health-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 8px 10px;
+    margin-top: 10px;
+  }
+
+  #tab-portfolio .portfolio-health-divider {
+    display: none;
+  }
+
+  /* Compact single-row chart controls on mobile: [Symbol] [TF] [Refresh] */
+  #tab-portfolio .trade-tf-pills {
+    display: none;
+  }
+
+  #tab-portfolio .trade-tools-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #tab-portfolio .trade-tools-chart-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px 62px;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-input,
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 8px;
+  }
+
+  #tab-portfolio .trade-tools-chart-group #trade-chart-refresh {
+    grid-column: auto;
+    min-height: 40px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+
+  #tab-portfolio .trade-tools-status {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  #tab-portfolio .trade-chart-canvas-wrap {
+    height: 300px;
+  }
+
+  /* Compact trade table filter + pager */
+  #tab-portfolio .trade-table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #tab-portfolio .trade-table-filter {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #tab-portfolio .trade-tools-filter-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    flex: 1 1 auto;
+  }
+
+  #tab-portfolio .trade-table-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #tab-portfolio .trade-pager {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  /* Compact 2x2 reconciliation summary on mobile */
+  #tab-portfolio .portfolio-reconciliation-section .reconciliation-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #tab-portfolio .portfolio-reconciliation-section #reconciliation-refresh {
+    grid-column: 1 / -1;
+    min-height: 42px;
+  }
+
+  /* Mobile Position Cards: clean terminal layout (override desktop column widths & legacy grid-row) */
+  #tab-portfolio .portfolio-positions-table th:nth-child(n),
+  #tab-portfolio .portfolio-positions-table td:nth-child(n) {
+    width: auto;
+    max-width: none;
+    text-align: left;
+    grid-column: auto;
+    grid-row: auto;
+    padding: 0;
+    border-bottom: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  #tab-portfolio .portfolio-positions-table tr:not(.portfolio-empty-row) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 12px;
+    background: var(--pf-surface-card);
+    border: 1px solid var(--pf-line);
+    border-left: 3px solid var(--neon-cyan);
+  }
+
+  #tab-portfolio .portfolio-positions-table td.portfolio-symbol-cell {
+    grid-column: 1 / -1;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--pf-line);
+  }
+
+  #tab-portfolio .portfolio-positions-table td.portfolio-symbol-cell::before {
+    display: none;
+  }
+
+  #tab-portfolio .portfolio-positions-table tr.portfolio-empty-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  #tab-portfolio .portfolio-positions-table tr.portfolio-empty-row td {
+    display: block;
+    width: 100%;
+    padding: 0;
+  }
+
+  #tab-portfolio .portfolio-positions-table tr.portfolio-empty-row td::before {
+    display: none;
+  }
+
+  #tab-portfolio .portfolio-empty-state {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  #tab-portfolio .portfolio-empty-state .cyber-btn {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  #tab-portfolio .portfolio-positions-table td.portfolio-action-cell {
+    grid-column: 1 / -1;
+    padding-top: 8px;
+    border-top: 1px dashed var(--pf-line);
+    justify-content: flex-end;
+  }
+
+  #tab-portfolio .portfolio-positions-table td.portfolio-action-cell::before {
+    display: none;
+  }
+
+  #tab-portfolio .portfolio-positions-table .portfolio-action-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  #tab-portfolio .portfolio-positions-table .portfolio-action-group .cyber-btn {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 8px;
+  }
+}
+/* Shared header */
+.top-bar .system-status { align-items: center; gap: 10px; }
+.top-bar .system-heartbeat { gap: 6px; }
+.top-bar .system-heartbeat .status-dot { margin: 0; width: 6px; height: 6px; box-shadow: none; }
+.top-bar .system-heartbeat[data-health="idle"] .status-dot { background: transparent; border: 1px solid var(--text-dim); }
+.top-bar .system-heartbeat #sync-health-label { display: inline; }
+.top-bar #lastUpdate { color: var(--text-dim); font: 12px var(--font-mono); font-variant-numeric: tabular-nums; }
+.top-bar #lastUpdate:empty, .top-bar [hidden] { display: none !important; }
+.top-account { border-left: 1px solid rgba(159,194,215,.25); padding-left: 12px; }
+.top-bar .top-account .cyber-btn { min-height: 38px; }
+#account-menu[popover] { position: fixed; inset: var(--topbar-height) 16px auto auto; margin: 0; padding: 12px; border: 1px solid var(--text-dim); color: var(--text-main); background: var(--bg-panel-solid); }
+#account-menu:popover-open { display: grid; gap: 10px; }
+#tab-portfolio [hidden] { display: none !important; }
+#tab-portfolio .portfolio-main-grid { grid-template-columns: minmax(310px, 3fr) minmax(0, 7fr); grid-template-areas: "positions trades" "ledger ledger" "reconciliation reconciliation"; }
+#tab-portfolio .portfolio-ledger { grid-area: ledger; min-width: 0; }
+#tab-portfolio .portfolio-kpi-card { border: 0; border-left: 1px solid var(--pf-line); background: transparent; padding: 4px 12px; }
+#tab-portfolio .portfolio-health-strip { border: 0; padding-block: 4px; }
+#tab-portfolio .portfolio-health-item.cyber-btn { align-items: center; flex-direction: row; gap: 8px; }
+#tab-portfolio .trade-chart-panel { border: 0; background: transparent; padding: 0; margin: 0; }
+#tab-portfolio .trade-chart-canvas-wrap { height: clamp(345px, 48vh, 530px); }
+#tab-portfolio .trade-chart-meta { white-space: normal; font-variant-numeric: tabular-nums; }
+#tab-portfolio .trade-tools-status { min-height: 18px; width: 100%; }
+#tab-portfolio .chart-view-actions { display: flex; gap: 6px; }
+#tab-portfolio #trade-marker-toggle[aria-pressed="true"] { color: var(--neon-cyan); }
+#tab-portfolio .trade-marker { font: 12px var(--font-mono); padding: 0; border: 0; background: transparent; }
+#tab-portfolio .trade-marker-tooltip { overflow: auto; max-height: 70%; }
+#tab-portfolio .portfolio-reconciliation-section { scroll-margin-top: calc(var(--topbar-height) + var(--main-tabs-height) + 12px); }
+#tab-portfolio .position-switch { display: none; }
+#position-selection { font: 12px var(--font-mono); color: var(--text-dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+#tab-portfolio .portfolio-positions-table .is-selected { background: rgba(0,243,255,.07); }
+#tab-portfolio .portfolio-trades-section { scroll-margin-top: calc(var(--topbar-height) + var(--main-tabs-height) + 12px); }
+@media (min-width: 769px) {
+  #tab-portfolio .portfolio-positions-table, #tab-portfolio .portfolio-positions-table tbody { display: block; width: 100%; min-width: 0; }
+  #tab-portfolio .portfolio-positions-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #tab-portfolio .portfolio-positions-table tr[data-pos-key] { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: center; padding: 10px 0; border-bottom: 1px solid var(--pf-line); gap: 8px; }
+  #tab-portfolio .portfolio-positions-table tr td:nth-child(n) { width: auto; text-align: left; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  #tab-portfolio .portfolio-positions-table .portfolio-symbol-cell { grid-column: span 2; }
+  #tab-portfolio .portfolio-positions-table .portfolio-action-cell { grid-column: 1 / -1; }
+  #tab-portfolio .portfolio-positions-table .portfolio-action-group { display: flex; justify-content: flex-start; gap: 6px; }
+  #tab-portfolio .portfolio-positions-table .portfolio-dual-cell::before, #tab-portfolio .portfolio-positions-table .portfolio-roe-cell::before { content: attr(data-label); display: block; color: var(--text-dim); font-size: 11px; }
+  #tab-portfolio .portfolio-summary { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  #tab-portfolio .portfolio-summary-header { grid-column: 1 / -1; margin: 0; padding-bottom: 8px; }
+}
+@media (max-width: 768px) {
+  .top-bar .top-account .cyber-btn, #tab-portfolio .cyber-btn { min-height: 44px; }
+  #tab-portfolio .portfolio-main-grid { grid-template-columns: minmax(0,1fr); grid-template-areas: "positions" "trades" "ledger" "reconciliation"; }
+  #tab-portfolio .position-switch { display: inline-flex; }
+  #tab-portfolio .no-positions .position-switch,
+  #tab-portfolio .portfolio-positions-section:has(#position-switch[aria-expanded="false"]):not(.no-positions) #position-list { display: none; }
+  #tab-portfolio .portfolio-positions-section .panel-header { flex-wrap: wrap; }
+  #tab-portfolio .portfolio-trades-section { padding: 12px; }
+  #tab-portfolio .trade-chart-canvas-wrap { height: clamp(275px, 38vh, 380px); }
+  #tab-portfolio .trade-tools-filter-group { grid-template-columns: minmax(0,1fr) auto auto; }
+  #tab-portfolio .trade-tools-row .cyber-input { min-height: 44px; }
+  #tab-portfolio .trade-symbol-picker { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 6px; }
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-search,
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-select { width: 100%; min-width: 0; max-width: none; flex: 1 1 auto; }
+}
+@media (max-width: 768px) {
+  #tab-portfolio .trade-tools-status { min-height: 36px; align-items: flex-start; }
+  #tab-portfolio .trade-chart-meta { line-height: 18px; }
+  #tab-portfolio .portfolio-trades-table .show-detail .hide-mobile { display: flex; }
+}
+#tab-portfolio .no-positions .position-order-control { display: none; }
+#tab-portfolio .portfolio-positions-table tr[data-pos-key] { cursor: pointer; }
+#tab-portfolio .trade-detail-toggle { display: none; }
+@media (max-width: 768px) {
+  #tab-portfolio .portfolio-positions-section:has(#position-switch[aria-expanded="false"]) .position-order-control { display: none; }
+  #tab-portfolio .position-order-trigger { min-width: 34px; height: 34px; }
+  #tab-portfolio .trade-detail-toggle::before { content: '▾'; }
+  #tab-portfolio .trade-detail-toggle[aria-expanded="true"]::before { content: '▴'; }
+  #tab-portfolio .trade-detail-toggle { display: inline-flex; min-width: 44px; margin-left: 6px; }
+  #tab-portfolio .portfolio-health-strip { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+#tab-portfolio .trade-other-period { display: inline-flex; align-items: center; position: relative; margin: 0; }
+#tab-portfolio .trade-other-period > span { display: none; }
+#tab-portfolio .portfolio-positions-status:empty { display: none; }
+@media (min-width: 769px) {
+  #tab-portfolio .trade-other-period > span { display: inline-flex; align-items: center; padding: 0 9px; min-height: 38px; font-size: 12px; border: 1px solid var(--pf-line); }
+  #tab-portfolio .trade-other-period:focus-within { outline: 1px solid var(--neon-cyan); }
+  #tab-portfolio .trade-tools-row .trade-other-period select.trade-chart-select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  #tab-portfolio .trade-tools-status { width: auto; margin: 0; }
+  #tab-portfolio .trade-tools-row { position: relative; }
+  #tab-portfolio .trade-tools-status:has(.candle-detail) { position: absolute; right: 0; top: calc(100% + 10px); z-index: 4; background: var(--bg-panel-solid); pointer-events: none; }
+}
+@media (max-width: 768px) {
+  #tab-portfolio .portfolio-positions-section:has(#position-switch[aria-expanded="false"]) .panel-header { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+  #tab-portfolio .trade-other-period { min-width: 0; }
+  #tab-portfolio .trade-tools-row .trade-other-period select.trade-chart-select { width: 100%; flex: 1 1 auto; }
+  #tab-portfolio .trade-tools-status { min-height: 36px; }
+}
+
+@container trade-tools (max-width: 615px) {
+  #tab-portfolio .trade-tools-chart-group {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  #tab-portfolio .trade-symbol-picker {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(72px, 0.85fr) minmax(108px, 1.4fr);
+    gap: 6px;
+    min-width: 0;
+  }
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-search,
+  #tab-portfolio .trade-tools-row .cyber-input.trade-chart-symbol-select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+  #tab-portfolio .trade-tf-pills {
+    display: none !important;
+  }
+  #tab-portfolio .trade-other-period > span {
+    display: none !important;
+  }
+  #tab-portfolio .trade-other-period {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  #tab-portfolio .trade-tools-row .trade-other-period select.trade-chart-select {
+    position: static;
+    inset: auto;
+    opacity: 1;
+    width: 68px;
+    flex: 0 0 68px;
+    height: auto;
+    padding: 0 6px;
+  }
+  #tab-portfolio #trade-chart-refresh {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 10px;
+  }
+}
+
+/* --- Live Open Orders Sub-Section inside Positions Panel --- */
+#tab-portfolio .portfolio-open-orders-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pf-line);
+}
+
+#tab-portfolio .portfolio-open-orders-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#tab-portfolio .portfolio-open-orders-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-open-orders-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--neon-cyan);
+  letter-spacing: 0.03em;
+}
+
+#tab-portfolio .portfolio-open-orders-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  border: 1px solid var(--pf-line);
+  background: var(--pf-surface-subtle);
+}
+
+#tab-portfolio .portfolio-open-orders-count.has-orders {
+  border-color: var(--pf-line-strong);
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.08);
+}
+
+#tab-portfolio .portfolio-open-orders-status {
+  font-size: 11px;
+  color: var(--neon-yellow);
+  font-family: var(--font-cn-sans), sans-serif;
+}
+
+#tab-portfolio .portfolio-open-orders-status:empty {
+  display: none;
+}
+
+#tab-portfolio .portfolio-open-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#tab-portfolio .portfolio-open-orders-empty {
+  font-size: 12px;
+  color: var(--pf-muted);
+  padding: 8px 10px;
+  border: 1px dashed var(--pf-line);
+  background: var(--pf-surface-subtle);
+}
+
+#tab-portfolio .portfolio-open-order-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--pf-line);
+  border-left: 2px solid var(--neon-cyan);
+  background: var(--pf-surface-card);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#tab-portfolio .portfolio-open-order-row.is-sell {
+  border-left-color: var(--neon-yellow);
+}
+
+#tab-portfolio .portfolio-open-order-row.is-reduce {
+  border-left-color: var(--neon-green);
+}
+
+#tab-portfolio .portfolio-open-order-row:hover,
+#tab-portfolio .portfolio-open-order-row.is-selected {
+  border-color: var(--pf-line-strong);
+  background: rgba(0, 243, 255, 0.06);
+}
+
+#tab-portfolio .portfolio-open-order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#tab-portfolio .portfolio-open-order-ident {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-open-order-symbol {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+#tab-portfolio .portfolio-open-order-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--pf-line);
+  color: var(--text-main);
+  background: rgba(159, 194, 215, 0.08);
+  white-space: nowrap;
+}
+
+#tab-portfolio .portfolio-open-order-badge.is-buy {
+  border-color: rgba(10, 255, 96, 0.35);
+  color: var(--neon-green);
+  background: rgba(10, 255, 96, 0.08);
+}
+
+#tab-portfolio .portfolio-open-order-badge.is-sell {
+  border-color: rgba(255, 190, 85, 0.42);
+  color: var(--neon-yellow);
+  background: rgba(255, 190, 85, 0.08);
+}
+
+#tab-portfolio .portfolio-open-order-badge.is-maker {
+  border-color: var(--pf-line-strong);
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.08);
+}
+
+#tab-portfolio .portfolio-open-order-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#tab-portfolio .portfolio-open-order-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+#tab-portfolio .portfolio-open-order-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#tab-portfolio .portfolio-open-order-metric .stat-label {
+  font-size: 11px;
+  color: var(--pf-muted);
+}
+
+#portfolio-audit { scroll-margin-top: 140px; }
+#pm-ai .opmode-switch-group { flex-wrap: wrap; }
+#tab-portfolio .portfolio-history-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-areas: "ledger" "reconciliation";
+  gap: 18px;
+}
+#tab-portfolio .portfolio-main-grid { grid-template-areas: "positions trades"; }
+@media (max-width: 768px) {
+  #tab-portfolio .portfolio-main-grid { grid-template-areas: "positions" "trades"; }
+  #tab-portfolio .portfolio-history-grid { gap: 12px; }
+  #tab-portfolio .portfolio-positions-section { padding: 10px 12px; }
+  #tab-portfolio .no-positions #position-list { display: none; }
+  #tab-portfolio .portfolio-open-orders-section { margin-top: 8px; padding-top: 8px; }
+  #tab-portfolio .portfolio-open-orders-header { margin-bottom: 0; }
+  #tab-portfolio .portfolio-open-orders-empty { display: none; }
+  #tab-portfolio #open-orders-list:has(.portfolio-open-orders-empty) { display: none; }
+  #tab-portfolio .portfolio-trades-section .panel-header { margin-bottom: 8px; padding-bottom: 6px; }
+  #tab-portfolio .trade-tools-row { gap: 4px; }
+  #tab-portfolio .trade-tools-status { min-height: 18px; }
+}
+#tab-portfolio #portfolio-monitor[hidden] { display: none; }
+#tab-portfolio #portfolio-monitor { display: block; min-width: 0; scroll-margin-top: 140px; }
+#tab-portfolio #portfolio-open-monitor[aria-expanded="true"],
+#tab-portfolio #pm-filter[aria-pressed="true"] {
+  color: var(--neon-cyan);
+  background: rgba(0, 243, 255, 0.08);
+  border-color: var(--pf-line-strong);
+}
+#tab-portfolio #pm-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 12px 0; }
+#tab-portfolio #pm-metrics .stat-val { font-size: clamp(15px, 1.5vw, 21px); overflow-wrap: anywhere; }
+#tab-portfolio #pm-health { flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
+#tab-portfolio #pm-health .stat-val { white-space: normal; overflow-wrap: anywhere; }
+#tab-portfolio .pm-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 8px; }
+#pm-scroll { max-height: 360px; overflow: auto; }
+#pm-scroll .pm-source { color: var(--pf-muted); font-size: 12px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; max-width: 26ch; }
+#pm-scroll .pm-cycle { color: var(--neon-cyan); font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+#pm-scroll .pm-cycle:is(:hover,:focus-visible) { text-decoration: underline; }
+#pm-scroll th { position: sticky; top: 0; z-index: 1; background: #101d2c; }
+#pm-scroll td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pm-note { margin: 12px 0 0; line-height: 1.6; }
+@media (max-width: 1000px) {
+  #tab-portfolio .portfolio-summary-header { flex-wrap: wrap; }
+  #tab-portfolio .portfolio-secondary-tools { flex-wrap: wrap; flex-shrink: 1; max-width: 100%; }
+  #tab-portfolio #pm-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 680px) {
+  #tab-portfolio .portfolio-title-wrap { flex-wrap: wrap; }
+  #tab-portfolio .portfolio-secondary-tools { width: 100%; margin: 0; gap: 6px; }
+  #tab-portfolio .portfolio-secondary-tools .cyber-btn { flex:1; white-space:normal; line-height:1.3; padding:5px; }
+  #tab-portfolio #pm-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  #pm-metrics .portfolio-kpi-card:last-child { grid-column:1/-1; }
+  #tab-portfolio #pm-health .portfolio-health-item { width:100%; justify-content:space-between; }
+  #pm-scroll table.cyber-table, #pm-rows { display:block; width:100%; min-width:0; }
+  #pm-scroll thead { display:none; }
+  #pm-rows tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:10px; border:1px solid var(--pf-line); margin:0 0 8px; }
+  #pm-scroll #pm-rows td { display:block; padding:0; border:none; white-space:normal; text-align:left; overflow-wrap:anywhere; }
+  #pm-rows td:first-child { grid-column:1/-1; }
+  #pm-rows td::before { content:attr(data-label); display:block; font:12px/1.6 var(--font-cn-sans); color:var(--pf-muted); }
+}
+
+#tab-portfolio .portfolio-open-order-metric .stat-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+/* Portfolio cycle summaries and lazy audit detail */
+#portfolio-audit { min-width:0; font-size:13px; }
+.ph-tools { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+#portfolio-drive { color:var(--neon-cyan,#19dfe7); font-size:12px; overflow-wrap:anywhere; }
+#portfolio-drive.ph-warning { color:#ffc467; }
+.ph-tools { color:var(--ql-muted); margin:12px 0; font-size:12px; }
+.ph-tools select { width:auto; max-width:100%; margin:0; min-width:144px; }
+.ph-cycle { --ph:#98b1c6; border:1px solid var(--ql-line); border-left:3px solid var(--ph); margin-bottom:10px; background:#08111e; }
+.ph-cycle[data-group=issue] { --ph:#ffae71; }
+.ph-cycle[data-group=filled] { --ph:#44e8a4; }
+.ph-cycle[data-group=pending] { --ph:#22dbee; }
+.ph-cycle > summary { list-style:none; display:grid; grid-template-columns:minmax(135px, .32fr) minmax(0,1fr) auto 18px; align-items:center; gap:12px; padding:12px; cursor:pointer; }
+.ph-cycle > summary::-webkit-details-marker { display:none; }
+.ph-cycle > summary::after { content:""; width:8px; height:8px; border:solid #89a7bc; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.ph-cycle[open] > summary::after { transform:rotate(225deg); }
+.ph-cycle[open] > summary, .ph-cycle > summary:hover { background:#0b1b2b; }
+.ph-cycle small { display:block; color:var(--ql-muted); font-size:12px; font-weight:400; margin-top:6px; line-height:1.5; }
+.ph-time,.ph-line strong { font-variant-numeric:tabular-nums; }
+.ph-time { color:#d2e7f4; font: 500 13px var(--font-mono); }
+.ph-state { padding:5px 9px; color:var(--ph); background:#102033; font-size:12px; }
+.ph-title { color:var(--text-main); font-size:14px; font-weight:500; }
+.ph-body { display:flex; flex-direction:column; gap:14px; padding:14px 16px; border-top:1px solid var(--ql-line); background:rgba(5,12,22,.55); }
+.ph-body h4 { color:var(--neon-cyan); margin:0 0 10px; font-size:13px; font-weight:600; letter-spacing:.02em; }
+.ph-card { min-width:0; border:1px solid rgba(36,68,92,.7); background:rgba(10,20,34,.72); border-radius:4px; padding:12px 14px; }
+.ph-overview { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr); gap:12px; align-items:stretch; }
+.ph-verdict-box { display:flex; flex-direction:column; justify-content:center; gap:8px; min-width:0; border:1px solid rgba(36,68,92,.7); background:rgba(10,20,34,.72); border-radius:4px; padding:11px 14px; }
+.ph-meta-row, .ph-reason-row, .ph-chip-list, .ph-entity-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.ph-inline-label { font-size:12px; color:var(--ql-muted); margin-right:2px; }
+.ph-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:3px; font-size:12px; line-height:1.35; font-weight:500; border:1px solid transparent; white-space:normal; word-break:break-word; }
+.ph-badge.is-muted { color:#b9cede; background:rgba(28,48,68,.55); border-color:rgba(76,108,136,.35); }
+.ph-badge.is-mono { color:#cfe9f7; background:rgba(18,38,58,.7); border-color:rgba(52,96,126,.45); font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.ph-badge.is-cyan { color:#34e4f4; background:rgba(18,74,92,.35); border-color:rgba(52,228,244,.35); }
+.ph-badge.is-ok { color:#4de8a8; background:rgba(18,74,56,.35); border-color:rgba(77,232,168,.35); }
+.ph-badge.is-warn { color:#ffc467; background:rgba(92,62,18,.35); border-color:rgba(255,196,103,.38); }
+.ph-badge.is-danger { color:#ff8e72; background:rgba(96,30,30,.36); border-color:rgba(255,142,114,.4); }
+.ph-kpi-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; min-width:0; }
+.ph-kpi { display:flex; flex-direction:column; justify-content:center; gap:3px; min-width:0; border:1px solid rgba(36,68,92,.7); background:rgba(10,20,34,.72); border-radius:4px; padding:9px 11px; }
+.ph-kpi-k { font-size:11px; color:var(--ql-muted); }
+.ph-kpi-v { font:600 13px/1.3 var(--font-mono); font-variant-numeric:tabular-nums; color:#e4f4ff; }
+.ph-kpi-sub { font-size:11px; color:#69dbe8; margin-top:1px; }
+.ph-main-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr); gap:12px; align-items:start; }
+.ph-main-grid.is-single { grid-template-columns:minmax(0,1fr); }
+.ph-side-col { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.ph-empty-side p { margin:0; font-size:12px; color:var(--ql-muted); }
+.ph-cand-list { display:flex; flex-direction:column; gap:10px; }
+.ph-cand-item { border:1px solid rgba(40,72,96,.65); border-left:3px solid #4d6a82; background:rgba(7,15,27,.8); border-radius:4px; padding:11px 13px; display:flex; flex-direction:column; gap:7px; }
+.ph-cand-item.is-selected { border-left-color:#44e8a4; background:rgba(12,32,34,.55); }
+.ph-cand-item.is-wait { border-left-color:#22dbee; }
+.ph-cand-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.ph-cand-title { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.ph-cand-title strong { font:600 14px var(--font-mono); color:#eef8ff; letter-spacing:.02em; }
+.ph-cand-text { margin:0; font-size:13px; line-height:1.65; color:#d8ebf7; }
+.ph-cand-notes { display:flex; flex-direction:column; gap:4px; padding-top:4px; border-top:1px dashed rgba(62,94,120,.38); }
+.ph-cand-note { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:baseline; font-size:12px; line-height:1.55; }
+.ph-cand-note > span { color:#7eb8d0; font-weight:500; white-space:nowrap; }
+.ph-cand-note > p { margin:0; color:#9fb8ca; }
+.ph-cand-foot { font-size:11.5px; color:#7f9db2; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.ph-entity-list { display:flex; flex-direction:column; gap:8px; }
+.ph-entity-row { padding:8px 10px; border:1px solid rgba(36,68,92,.55); background:rgba(7,15,27,.72); border-radius:4px; display:flex; flex-direction:column; gap:5px; }
+.ph-entity-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.ph-entity-top > strong { font:600 13px var(--font-mono); color:#e6f6ff; }
+.ph-entity-meta { font-size:12px; color:#9bb6c9; font-family:var(--font-mono); font-variant-numeric:tabular-nums; line-height:1.5; }
+.ph-more-details { border:1px solid rgba(36,68,92,.65); border-radius:4px; background:rgba(8,17,30,.7); }
+.ph-more-details > summary { cursor:pointer; padding:10px 14px; font-size:12.5px; color:#86d7e4; font-weight:500; user-select:none; }
+.ph-more-details > summary:hover { background:rgba(16,34,54,.65); }
+.ph-sub-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; padding:0 12px 12px; }
+.ph-excluded-card { grid-column:1 / -1; }
+.ph-budget-table { display:flex; flex-direction:column; gap:4px; }
+.ph-budget-row { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(56px,auto)); gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid rgba(32,54,74,.5); font-size:12px; color:var(--ql-muted); }
+.ph-budget-row.is-head { color:#7a9ab0; font-size:11px; border-bottom-color:rgba(48,84,110,.6); }
+.ph-budget-row > :not(:first-child) { text-align:right; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.ph-budget-row strong { color:var(--text-main); font-weight:500; }
+.ph-budget-row strong.is-cyan { color:#4be2f0; }
+.ph-budget-foot { display:flex; justify-content:space-between; align-items:center; padding-top:8px; font-size:12px; color:var(--ql-muted); }
+.ph-budget-foot strong { color:#e2f4ff; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.ph-line { display:grid; grid-template-columns:minmax(0,1fr) auto; line-height:1.55; font-size:12px; gap:10px; color:var(--ql-muted); padding:6px 0; border-bottom:1px solid rgba(32,54,74,.4); }
+.ph-line:last-child { border-bottom:none; }
+.ph-line strong { color:var(--text-main); text-align:right; font-weight:500; font-family:var(--font-mono); }
+.ph-cycle,.ph-raw pre { overflow-wrap:anywhere; }
+.ph-raw { margin:0 16px 12px; color:var(--ql-muted); font-size:12px; }
+.ph-raw summary { cursor:pointer; }
+.ph-raw pre { white-space:pre-wrap; max-height:24rem; overflow:auto; }
+@media(max-width:1180px) {
+ .ph-overview { grid-template-columns:1fr; }
+ .ph-kpi-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .ph-main-grid { grid-template-columns:1fr; }
+}
+@media(max-width:720px) {
+ .ph-cycle > summary { grid-template-columns:minmax(0,1fr) auto 12px; gap:10px; padding:12px; }
+ .ph-title { grid-row:2; grid-column:1/-1; }
+ .ph-cycle > summary::after { grid-row:1; grid-column:3; }
+ .ph-body { padding:10px; gap:10px; }
+ .ph-card, .ph-verdict-box { padding:10px; }
+ .ph-kpi-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .ph-cand-note { grid-template-columns:1fr; gap:2px; }
+ .ph-line { grid-template-columns:1fr; gap:3px; }
+ .ph-line strong { text-align:left; }
+ .ph-raw { margin:0 10px 10px; }
+}
+
+.ph-admission:not(:empty) { margin: 12px 0; font-size: 13px; color: var(--text-secondary, #98afc0); }
+.ph-admission h4 { margin: 12px 0 6px; font-size: inherit; color: #63dfe6; }
+.ph-stages { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(125px,100%),1fr)); gap: 6px; margin: 6px 0; }
+.ph-stages > * { background: #0b1b29; padding: 7px 10px; overflow-wrap: anywhere; }
+.ph-stages > strong { border-left: 2px solid #20c8cd; align-content: center; }
+.ph-stages b { display: block; font: 600 15px var(--font-mono, monospace); color: #daf4ff; }
+
+.ph-actions {display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+#portfolio-budget-area {border:1px solid #224052;padding:14px;margin:14px 0;scroll-margin-top:180px;min-width:0;overflow-wrap:anywhere}
+#portfolio-budget-area .cfg-item {min-width:0}
+#portfolio-budget-area input {width:100%;min-width:0}
+#portfolio-budget-status {display:inline-block;color:#6adbe2;margin:8px}
+#portfolio-study:not(:empty) {padding:12px;border:1px solid #224052;overflow-wrap:anywhere}
+#portfolio-study summary {cursor:pointer;color:#65e1ee;padding:8px 0}
+.ph-result {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:6px;border-bottom:1px solid #203345;padding:9px 0}
+.ph-result b {color:#c4f5fa}
+.ph-result .negative {color:#ff986a}
+.ph-result .positive {color:#58deb1}
